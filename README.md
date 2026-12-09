@@ -53,7 +53,7 @@ while (view.Receive(line)) { /* UI から届いた JSON */ }
 | `include/kzpocket/pocket_text_provider.h` | PocketJS アーカイブに足した `pocket_runtime_set_text_provider` の宣言 |
 | `src/HostHooks.cpp` | PocketJS のホストフック |
 | `third_party/kzgpu/` | kzgpu の純 C ヘッダー (`kzgpu_host_api.h` / `kzgpu_mesh2d.h`) の写し。元が変わったら写し直す |
-| `external/quickjs-ng/` | QuickJS-NG 0.16.2 (`cutils.h` に家庭用ゲーム機向けの分岐を 1 か所追加) |
+| `external/quickjs-ng/` | QuickJS-NG 0.16.2 (`cutils.h` に、`__FreeBSD__` を定義するが `malloc_np.h` を持たない環境向けの分岐を 1 か所追加) |
 
 ## ビルド
 
