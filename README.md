@@ -91,4 +91,13 @@ bun tools/pocket.ts sdk build --triple x86_64-pc-windows-msvc --toolchain 1.98.1
 - jsengine への組み込み (TextSource の実装、`gpu2d_host_api()` との接続、QuickJS-NG の二重定義の扱い)
 - 折り返し・禁則の規則は今は吉里吉里側 (krkrpocket の PocketText) にある。エンジン共通にできるなら kzpocket へ
 - 透過 UI (消去色が不透明の黒固定)、CPU 版の TEXT_RUN_XF (変換を無視している)
-- ライセンス・公開先は未定 (kzgpu と合わせて決める)
+
+## ライセンス
+
+MIT (`LICENSE`)。同梱・リンクする第三者のもの:
+
+| もの | ライセンス |
+|---|---|
+| QuickJS-NG (`external/quickjs-ng`、同梱) | MIT (`external/quickjs-ng/LICENSE`) |
+| PocketJS (C SDK・Rust アーカイブ、リンク) | MIT |
+| kzgpu の純 C ヘッダー (`third_party/kzgpu`、写し) | MIT |
