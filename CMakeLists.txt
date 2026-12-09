@@ -1,0 +1,123 @@
+cmake_minimum_required(VERSION 3.19)
+
+# kzpocket: PocketJS (TSX/Solid の UI を QuickJS + Rust コアで動かす) をエンジンに依らず組み込む共通部
+#
+# add_subdirectory で使う。作るターゲット:
+#   kzpocket          … 共通部 (PocketView / PocketGpu / ホストフック)。これをリンクすれば全部入る
+#   kzpocket_guest    … PocketJS の C ゲスト + Rust の静的アーカイブ
+#   kzpocket_quickjs  … QuickJS-NG (KZPOCKET_QUICKJS_TARGET を指定したときは作らない)
+#
+# 変数:
+#   KZPOCKET_SDK_DIR           `bun tools/pocket.ts sdk build --triple <triple>` で作った PocketJS C SDK
+#                              (include/pocket, lib/<triple>/, src/guest-quickjs/)
+#   KZPOCKET_KZGPU_INCLUDE_DIR kzgpu の純 C ヘッダー (kzgpu_host_api.h / kzgpu_mesh2d.h) の場所。
+#                              空なら third_party/kzgpu の写しを使う
+#   KZPOCKET_QUICKJS_TARGET    既にある QuickJS-NG のターゲットを使うとき、その名前 (エンジン自身が QuickJS-NG を
+#                              リンクしていて二重定義になる場合)。PocketJS が検証している版は 0.16.2
+
+add_compile_options("$<$<AND:$<C_COMPILER_ID:MSVC>,$<COMPILE_LANGUAGE:C>>:/utf-8>")
+add_compile_options("$<$<AND:$<CXX_COMPILER_ID:MSVC>,$<COMPILE_LANGUAGE:CXX>>:/utf-8>")
+
+project(kzpocket C CXX)
+# 親が 17 より新しい規格を指定していればそれに従う
+if (NOT CMAKE_CXX_STANDARD OR CMAKE_CXX_STANDARD LESS 17)
+	set(CMAKE_CXX_STANDARD 17)
+endif ()
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+set(KZPOCKET_SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../pocketjs/.pocket-build/validation/sdk/win64-text"
+	CACHE PATH "PocketJS C SDK directory")
+set(KZPOCKET_KZGPU_INCLUDE_DIR "" CACHE PATH "kzgpu pure C headers (empty: bundled copy)")
+set(KZPOCKET_QUICKJS_TARGET "" CACHE STRING "Existing QuickJS-NG target to use instead of the bundled one")
+
+# --- QuickJS-NG (PocketJS のゲストが使う JS エンジン)
+if (KZPOCKET_QUICKJS_TARGET)
+	set(_KZP_QJS_TARGET ${KZPOCKET_QUICKJS_TARGET})
+else ()
+	set(_QJS ${CMAKE_CURRENT_SOURCE_DIR}/external/quickjs-ng)
+	add_library(kzpocket_quickjs STATIC
+		${_QJS}/quickjs.c ${_QJS}/dtoa.c ${_QJS}/libregexp.c ${_QJS}/libunicode.c)
+	target_include_directories(kzpocket_quickjs PUBLIC ${_QJS})
+	set_property(TARGET kzpocket_quickjs PROPERTY C_STANDARD 11)
+	set_property(TARGET kzpocket_quickjs PROPERTY POSITION_INDEPENDENT_CODE ON)
+	if (MSVC)
+		target_compile_options(kzpocket_quickjs PRIVATE /experimental:c11atomics /wd4018 /wd4244 /wd4267 /wd4996 /wd4146)
+		target_compile_definitions(kzpocket_quickjs PRIVATE _CRT_SECURE_NO_WARNINGS)
+	else ()
+		target_compile_definitions(kzpocket_quickjs PRIVATE _GNU_SOURCE)
+		target_compile_options(kzpocket_quickjs PRIVATE -w)
+	endif ()
+	set(_KZP_QJS_TARGET kzpocket_quickjs)
+endif ()
+
+# --- PocketJS ランタイム (Rust の静的アーカイブ) と C ゲスト
+file(GLOB _POCKET_LIB "${KZPOCKET_SDK_DIR}/lib/*/pocket_runtime.lib" "${KZPOCKET_SDK_DIR}/lib/*/libpocket_runtime.a")
+if (NOT _POCKET_LIB)
+	message(FATAL_ERROR "kzpocket: PocketJS SDK not found in ${KZPOCKET_SDK_DIR}")
+endif ()
+add_library(kzpocket_guest STATIC ${KZPOCKET_SDK_DIR}/src/guest-quickjs/guest.c)
+target_include_directories(kzpocket_guest PUBLIC
+	${KZPOCKET_SDK_DIR}/include ${KZPOCKET_SDK_DIR}/include/pocket ${KZPOCKET_SDK_DIR}/src/guest-quickjs)
+set_property(TARGET kzpocket_guest PROPERTY C_STANDARD 11)
+set_property(TARGET kzpocket_guest PROPERTY POSITION_INDEPENDENT_CODE ON)
+# Rust の no_std アーカイブは compiler_builtins の C ライブラリ名 (memcpy / strlen / wcslen / sin など) を
+# 弱シンボルで持っている。実行ファイルへ静的にリンクすると共有ライブラリの libc より先にこちらが選ばれ、全体が
+# これを使ってしまう。特に wcslen は Rust 側が wchar_t = 4 byte 前提なので、wchar_t が 2 byte の機種では
+# 文字列の長さがすべて狂う (家庭用ゲーム機で、ログが途中で切れ起動時に例外になった)。MSVC 以外では
+# これらの名前をアーカイブの中で局所化し、Rust 側もシステムの libc を使うようにする
+if (NOT MSVC)
+	set(_POCKET_OBJCOPY "${CMAKE_OBJCOPY}")
+	if (NOT _POCKET_OBJCOPY)
+		get_filename_component(_CC_DIR "${CMAKE_C_COMPILER}" DIRECTORY)
+		find_program(_POCKET_OBJCOPY NAMES llvm-objcopy objcopy HINTS "${_CC_DIR}")
+	endif ()
+	if (_POCKET_OBJCOPY)
+		set(_POCKET_LIBC_NAMES
+			memcpy memmove memset memcmp bcmp strlen wcslen acos acosf acosh acoshf asin
+			asinf asinh asinhf atan atan2 atan2f atanf cbrt cbrtf ceil ceilf copysign
+			copysignf cos cosf cosh coshf erf erfc erfcf erff exp exp2 exp2f
+			expf expm1 expm1f fabs fabsf fdim fdimf floor floorf fma fmaf fmax
+			fmaxf fmin fminf fmod fmodf hypot hypotf ilogb ilogbf ldexp ldexpf log
+			log10 log10f log1p log1pf log2 log2f logf pow powf rint rintf round
+			roundf scalbn scalbnf sin sinf sinh sinhf sqrt sqrtf tan tanf tanh
+			tanhf tgamma tgammaf trunc truncf
+		)
+		set(_POCKET_LOCALIZE_FILE "${CMAKE_CURRENT_BINARY_DIR}/pocket_localize_symbols.txt")
+		string(REPLACE ";" "\n" _POCKET_LIBC_LINES "${_POCKET_LIBC_NAMES}")
+		file(WRITE "${_POCKET_LOCALIZE_FILE}" "${_POCKET_LIBC_LINES}\n")
+		set(_POCKET_LIB_LOCAL "${CMAKE_CURRENT_BINARY_DIR}/libpocket_runtime_local.a")
+		add_custom_command(OUTPUT "${_POCKET_LIB_LOCAL}"
+			COMMAND "${_POCKET_OBJCOPY}" "--localize-symbols=${_POCKET_LOCALIZE_FILE}" "${_POCKET_LIB}" "${_POCKET_LIB_LOCAL}"
+			DEPENDS "${_POCKET_LIB}" "${_POCKET_LOCALIZE_FILE}"
+			COMMENT "kzpocket: localizing libc names in the PocketJS runtime archive")
+		add_custom_target(kzpocket_runtime_local DEPENDS "${_POCKET_LIB_LOCAL}")
+		add_dependencies(kzpocket_guest kzpocket_runtime_local)
+		set(_POCKET_LIB "${_POCKET_LIB_LOCAL}")
+	else ()
+		message(WARNING "kzpocket: objcopy not found; libc names in the PocketJS archive stay global")
+	endif ()
+endif ()
+target_link_libraries(kzpocket_guest PUBLIC ${_KZP_QJS_TARGET} ${_POCKET_LIB})
+if (MSVC)
+	target_compile_options(kzpocket_guest PRIVATE /experimental:c11atomics)
+endif ()
+if (WIN32)
+	# Rust (no_std) アーカイブが参照する Windows のシステムライブラリ
+	target_link_libraries(kzpocket_guest PUBLIC ntdll userenv ws2_32 bcrypt)
+endif ()
+
+# --- 共通部
+add_library(kzpocket STATIC
+	src/PocketView.cpp src/PocketGpu.cpp src/HostHooks.cpp)
+target_include_directories(kzpocket PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if (KZPOCKET_KZGPU_INCLUDE_DIR)
+	target_include_directories(kzpocket PUBLIC ${KZPOCKET_KZGPU_INCLUDE_DIR})
+else ()
+	target_include_directories(kzpocket PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/third_party/kzgpu)
+endif ()
+set_property(TARGET kzpocket PROPERTY POSITION_INDEPENDENT_CODE ON)
+if (MSVC)
+	# PocketJS の ABI ヘッダーは __cplusplus で C++11 以上かを見る (MSVC は既定で 199711 を返す)
+	target_compile_options(kzpocket PUBLIC $<$<COMPILE_LANGUAGE:CXX>:/Zc:__cplusplus>)
+endif ()
+target_link_libraries(kzpocket PUBLIC kzpocket_guest)

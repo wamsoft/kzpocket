@@ -1,0 +1,94 @@
+# kzpocket
+
+[PocketJS](https://github.com/pocket-nexus/pocketjs) (TSX/Solid + Tailwind 風クラスで書いた UI を QuickJS + Rust コアで
+動かす UI ランタイム) を、**エンジンに依らず**組み込むための共通部。吉里吉里Z (krkrpocket プラグイン) と jsengine で共用する。
+
+**状態: 研究用。** PocketJS は ABI がまだ固まっておらず、文字計測の口 (`pocket_runtime_set_text_provider`) を足した fork が要る。
+
+## 何をするか / エンジンが何をするか
+
+`kzpocket::PocketView` 1 つが PocketJS のランタイム 1 つ (= UI 1 画面) を持つ。
+
+| kzpocket が持つ | エンジンが持つ |
+|---|---|
+| ランタイムの組み立て (ゲスト・パッケージ・表示・レンダラー・入力・サービス) | `.pkb` を読んでバイト列で渡す |
+| PocketJS のホストフック 6 個 (メモリ確保・ログ・パニック) | ログの出し先 (`kzpocket::SetLogFunc`) |
+| CPU 版: SDK のソフトウェアラスタ + 文字の合成 (RGBA8888 の画面 1 枚) | flush で届く矩形を自分の画面 (レイヤ・テクスチャ) へ写す |
+| GPU 版: DrawList を kzgpu の 2D メッシュ描画で描く (`PocketGpu`) | kzgpu の関数表 (`kzgpu_host_api`) を渡し、描画中に `DrawGpu` を呼ぶ |
+| 文字の計測・折り返し・描画の呼び出し | 文字の口 `kzpocket::TextSource` の実装 (シェイピング・ラスタライズ) |
+| "pocket.overlay" サービス (JSON 1 行のチャネル) | `Post` / `Receive` でやり取りし、毎フレーム `SetPointer` / `SetButtons` → `Tick` |
+| QuickJS-NG 0.16.2 の同梱 (`external/quickjs-ng`、MIT) | |
+
+```cpp
+#include <kzpocket/PocketView.h>
+#include "pocket_profile.h"   // `pocket host export` で出したホスト契約 (エンジンごと)
+
+kzpocket::SetLogFunc(myLog);
+MyText text;                  // kzpocket::TextSource を実装したもの
+kzpocket::PocketView view(KZPOCKET_PROFILE(pocket_profile), &text, loadFile("hello.pkb"),
+    [](int x, int y, int w, int h, const uint8_t *rgba, size_t stride) { /* 画面へ写す */ },
+    gpuApi /* kzgpu_host_api*。CPU 版だけなら nullptr */);
+// 毎フレーム
+view.SetPointer(x, y, down);
+view.SetButtons(POCKET_BUTTON_CIRCLE);
+view.Tick();
+view.DrawGpu(0, 0, 2.0f);     // GPU 版: ホストの描画中に、今の描画先へ 2 倍で
+std::string line;
+while (view.Receive(line)) { /* UI から届いた JSON */ }
+```
+
+- flush を空にすると CPU のラスタを動かさない (GPU 版だけ。どちらも無ければ投げる)
+- 失敗は `std::runtime_error`。Rust コアから呼ばれる口では例外を外へ出さない (`TextSource` の実装は投げてよい)
+- `TextSource::LayoutGlyphs` は CPU 版・GPU 版の両方が使う (グリフ画像の配置。カバレッジ 1 byte/px か、α 掛け済み BGRA)
+- GPU 版の詳細 (命令の対応、文字のアトラス、統計 `lastItems` など) は `include/kzpocket/PocketGpu.h`
+
+## 構成
+
+| 場所 | 中身 |
+|---|---|
+| `include/kzpocket/PocketView.h` / `src/PocketView.cpp` | 共通部の本体 |
+| `include/kzpocket/TextSource.h` | 文字の口、フォントスロットの対応 (`SlotStyle`) |
+| `include/kzpocket/PocketGpu.h` / `src/PocketGpu.cpp` | GPU 版の描画部 (kzgpu の関数表だけを使う) |
+| `include/kzpocket/Utf.h` | UTF-8 / UTF-16 の変換 |
+| `include/kzpocket/pocket_text_provider.h` | PocketJS アーカイブに足した `pocket_runtime_set_text_provider` の宣言 |
+| `src/HostHooks.cpp` | PocketJS のホストフック |
+| `third_party/kzgpu/` | kzgpu の純 C ヘッダー (`kzgpu_host_api.h` / `kzgpu_mesh2d.h`) の写し。元が変わったら写し直す |
+| `external/quickjs-ng/` | QuickJS-NG 0.16.2 (`cutils.h` に家庭用ゲーム機向けの分岐を 1 か所追加) |
+
+## ビルド
+
+`add_subdirectory` で使い、`kzpocket` をリンクする (QuickJS-NG・PocketJS ゲスト・Rust アーカイブも付いてくる)。
+
+| 変数 | 意味 |
+|---|---|
+| `KZPOCKET_SDK_DIR` | `bun tools/pocket.ts sdk build --triple <triple>` で作った PocketJS C SDK。既定は同じ階層の `pocketjs/.pocket-build/validation/sdk/win64-text` |
+| `KZPOCKET_KZGPU_INCLUDE_DIR` | kzgpu の純 C ヘッダーの場所。空なら `third_party/kzgpu` |
+| `KZPOCKET_QUICKJS_TARGET` | エンジンがすでに QuickJS-NG をリンクしていて二重定義になるとき、そのターゲット名 (版の違いに注意) |
+
+PocketJS SDK の作り方:
+
+```bash
+git clone -b krkrz-text-provider https://github.com/wamsoft/pocketjs.git ../pocketjs
+cd ../pocketjs
+bun install
+bun tools/pocket.ts sdk build --triple x86_64-pc-windows-msvc --toolchain 1.98.1 \
+    --out .pocket-build/validation/sdk/win64-text
+```
+
+- MSVC では `/Zc:__cplusplus` を付ける (PocketJS の ABI ヘッダーが `__cplusplus` を見る)。`kzpocket` の PUBLIC に入れてある
+- MSVC 以外では、Rust アーカイブが弱シンボルで持つ C ライブラリ名 (`memcpy` / `wcslen` / `sin` など) を objcopy の
+  `--localize-symbols` で閉じ込める。閉じ込めないと実行ファイル全体がそちらを使い、wchar_t が 2 byte の機種では
+  `wcslen` が狂う
+
+## 確認
+
+- 吉里吉里Z (krkrpocket、Windows x64、2026-12-10): 切り出す前のプラグインと比べ、CPU 版・GPU 版 (等倍・2 倍、
+  Vulkan / D3D12) の出力が画素単位で一致
+- jsengine: 未 (文字の口を ThorVG / FreeType で実装して載せる予定)
+
+## 残り
+
+- jsengine への組み込み (TextSource の実装、`gpu2d_host_api()` との接続、QuickJS-NG の二重定義の扱い)
+- 折り返し・禁則の規則は今は吉里吉里側 (krkrpocket の PocketText) にある。エンジン共通にできるなら kzpocket へ
+- 透過 UI (消去色が不透明の黒固定)、CPU 版の TEXT_RUN_XF (変換を無視している)
+- ライセンス・公開先は未定 (kzgpu と合わせて決める)
