@@ -48,6 +48,8 @@ while (view.Receive(line)) { /* UI から届いた JSON */ }
 |---|---|
 | `include/kzpocket/PocketView.h` / `src/PocketView.cpp` | 共通部の本体 |
 | `include/kzpocket/TextSource.h` | 文字の口、フォントスロットの対応 (`SlotStyle`) |
+| `include/kzpocket/ShapedTextSource.h` / `src/ShapedTextSource.cpp` | 文字の口の共通部: 計測・折り返し・禁則・グリフの配置とキャッシュ。エンジンは 1 行のシェイピング (`ShapeLine`) と 1 グリフの画像 (`RenderGlyph`) だけを書く |
+| `include/kzpocket/GlyphwareTextSource.h` / `src/GlyphwareTextSource.cpp` | glyphware でそのまま組む `ShapedTextSource` (別ターゲット `kzpocket_glyphware`) |
 | `include/kzpocket/PocketGpu.h` / `src/PocketGpu.cpp` | GPU 版の描画部 (kzgpu の関数表だけを使う) |
 | `include/kzpocket/Utf.h` | UTF-8 / UTF-16 の変換 |
 | `include/kzpocket/pocket_text_provider.h` | PocketJS アーカイブに足した `pocket_runtime_set_text_provider` の宣言 |
@@ -64,6 +66,7 @@ while (view.Receive(line)) { /* UI から届いた JSON */ }
 | `KZPOCKET_SDK_DIR` | `bun tools/pocket.ts sdk build --triple <triple>` で作った PocketJS C SDK。既定は同じ階層の `pocketjs/.pocket-build/validation/sdk/win64-text` |
 | `KZPOCKET_KZGPU_INCLUDE_DIR` | kzgpu の純 C ヘッダーの場所。空なら `third_party/kzgpu` |
 | `KZPOCKET_QUICKJS_TARGET` | エンジンがすでに QuickJS-NG をリンクしていて二重定義になるとき、そのターゲット名 (版の違いに注意) |
+| `KZPOCKET_GLYPHWARE_DIR` | glyphware の checkout。指定すると取り込んで `kzpocket_glyphware` を作る。すでに `glyphware` ターゲットがあればそれを使う |
 
 PocketJS SDK の作り方:
 
@@ -84,12 +87,12 @@ bun tools/pocket.ts sdk build --triple x86_64-pc-windows-msvc --toolchain 1.98.1
 
 - 吉里吉里Z (krkrpocket、Windows x64、2026-12-10): 切り出す前のプラグインと比べ、CPU 版・GPU 版 (等倍・2 倍、
   Vulkan / D3D12) の出力が画素単位で一致
-- jsengine: 未 (文字の口を ThorVG / FreeType で実装して載せる予定)
+- 吉里吉里Z: PocketText を `ShapedTextSource` の派生に替えても、CPU 版・GPU 版の出力が画素単位で一致
+- jsengine (GPU 版、Windows x64、2026-12-10): `GlyphwareTextSource` + jsengine の QuickJS-NG (同じコミット) で、
+  表示・ボタン操作・行のやりとりを確認
 
 ## 残り
 
-- jsengine への組み込み (TextSource の実装、`gpu2d_host_api()` との接続、QuickJS-NG の二重定義の扱い)
-- 折り返し・禁則の規則は今は吉里吉里側 (krkrpocket の PocketText) にある。エンジン共通にできるなら kzpocket へ
 - 透過 UI (消去色が不透明の黒固定)、CPU 版の TEXT_RUN_XF (変換を無視している)
 
 ## ライセンス

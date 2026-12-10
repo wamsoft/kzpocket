@@ -108,7 +108,7 @@ endif ()
 
 # --- 共通部
 add_library(kzpocket STATIC
-	src/PocketView.cpp src/PocketGpu.cpp src/HostHooks.cpp)
+	src/PocketView.cpp src/PocketGpu.cpp src/ShapedTextSource.cpp src/HostHooks.cpp)
 target_include_directories(kzpocket PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if (KZPOCKET_KZGPU_INCLUDE_DIR)
 	target_include_directories(kzpocket PUBLIC ${KZPOCKET_KZGPU_INCLUDE_DIR})
@@ -121,3 +121,17 @@ if (MSVC)
 	target_compile_options(kzpocket PUBLIC $<$<COMPILE_LANGUAGE:CXX>:/Zc:__cplusplus>)
 endif ()
 target_link_libraries(kzpocket PUBLIC kzpocket_guest)
+
+# --- glyphware で文字を扱う TextSource (glyphware のターゲットがあるときだけ)
+#   親で add_subdirectory(glyphware) してから kzpocket を取り込むか、KZPOCKET_GLYPHWARE_DIR を渡す
+set(KZPOCKET_GLYPHWARE_DIR "" CACHE PATH "glyphware source directory (optional, for kzpocket_glyphware)")
+if (NOT TARGET glyphware AND KZPOCKET_GLYPHWARE_DIR)
+	set(GLYPHWARE_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+	set(GLYPHWARE_INSTALL OFF CACHE BOOL "" FORCE)
+	add_subdirectory(${KZPOCKET_GLYPHWARE_DIR} ${CMAKE_CURRENT_BINARY_DIR}/glyphware)
+endif ()
+if (TARGET glyphware)
+	add_library(kzpocket_glyphware STATIC src/GlyphwareTextSource.cpp)
+	set_property(TARGET kzpocket_glyphware PROPERTY POSITION_INDEPENDENT_CODE ON)
+	target_link_libraries(kzpocket_glyphware PUBLIC kzpocket glyphware)
+endif ()
