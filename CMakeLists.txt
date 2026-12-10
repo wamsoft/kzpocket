@@ -97,7 +97,10 @@ if (NOT MSVC)
 		message(WARNING "kzpocket: objcopy not found; libc names in the PocketJS archive stay global")
 	endif ()
 endif ()
-target_link_libraries(kzpocket_guest PUBLIC ${_KZP_QJS_TARGET} ${_POCKET_LIB})
+# アーカイブは IMPORTED のターゲットにして、 リンクの並びの循環 (下の kzpocket) に加われるようにする
+add_library(kzpocket_runtime_archive STATIC IMPORTED GLOBAL)
+set_target_properties(kzpocket_runtime_archive PROPERTIES IMPORTED_LOCATION "${_POCKET_LIB}")
+target_link_libraries(kzpocket_guest PUBLIC ${_KZP_QJS_TARGET} kzpocket_runtime_archive)
 if (MSVC)
 	target_compile_options(kzpocket_guest PRIVATE /experimental:c11atomics)
 endif ()
@@ -121,6 +124,10 @@ if (MSVC)
 	target_compile_options(kzpocket PUBLIC $<$<COMPILE_LANGUAGE:CXX>:/Zc:__cplusplus>)
 endif ()
 target_link_libraries(kzpocket PUBLIC kzpocket_guest)
+# PocketJS のランタイム (アーカイブ) は確保・パニックの口 (pocket_host_alloc / free / panic、 HostHooks.cpp) を
+# 呼ぶので、 アーカイブの後ろにもう一度 kzpocket が並ぶようにする (静的ライブラリの循環。 GNU ld は
+# 並び順に 1 回しか見ないため、 これが無いと Linux で未定義参照になる)
+set_property(TARGET kzpocket_runtime_archive APPEND PROPERTY INTERFACE_LINK_LIBRARIES kzpocket)
 
 # --- glyphware で文字を扱う TextSource (glyphware のターゲットがあるときだけ)
 #   親で add_subdirectory(glyphware) してから kzpocket を取り込むか、KZPOCKET_GLYPHWARE_DIR を渡す
