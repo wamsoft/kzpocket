@@ -30,7 +30,10 @@ PocketGpu::~PocketGpu() {
 }
 
 bool PocketGpu::Usable(const kzgpu_host_api *a) {
-	return a && a->size >= sizeof(kzgpu_host_api) && a->version >= KZGPU_HOST_API_VERSION && a->getDevice() != nullptr;
+	// 使うのはテクスチャの作成・更新・解放と drawMesh2D だけ。SDL_GPU のデバイスは要らないので、
+	// GPU デバイスを持たないホスト (OpenGL ES などで 4 つの関数だけ実装した表) でも描ける
+	return a && a->size >= sizeof(kzgpu_host_api) && a->version >= KZGPU_HOST_API_VERSION
+		&& a->createMesh2DTexture && a->updateMesh2DTexture && a->releaseMesh2DTexture && a->drawMesh2D;
 }
 
 // ---------------------------------------------------------------------------

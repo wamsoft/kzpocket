@@ -28,7 +28,8 @@ public:
 	PocketGpu(const kzgpu_host_api *api, TextSource *glyphs);
 	~PocketGpu();
 
-	// この表で描けるか (版と大きさが合い、GPU のデバイスがある)
+	// この表で描けるか (版と大きさが合い、テクスチャの作成・更新・解放と drawMesh2D がある)。
+	// SDL_GPU のデバイスは要らない (OpenGL ES などで 4 つの関数だけ実装した表でもよい)
 	static bool Usable(const kzgpu_host_api *api);
 
 	void Record(const pocket_frame_input *frame);

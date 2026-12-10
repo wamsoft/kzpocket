@@ -41,6 +41,9 @@ while (view.Receive(line)) { /* UI から届いた JSON */ }
 - 失敗は `std::runtime_error`。Rust コアから呼ばれる口では例外を外へ出さない (`TextSource` の実装は投げてよい)
 - `TextSource::LayoutGlyphs` は CPU 版・GPU 版の両方が使う (グリフ画像の配置。カバレッジ 1 byte/px か、α 掛け済み BGRA)
 - GPU 版の詳細 (命令の対応、文字のアトラス、統計 `lastItems` など) は `include/kzpocket/PocketGpu.h`
+- GPU 版が表から使うのは `createMesh2DTexture` / `updateMesh2DTexture` / `releaseMesh2DTexture` / `drawMesh2D` だけで、
+  描き方は α 合成 (`KZGPU_MESH2D_BLEND_ALPHA`) と矩形クリップだけ。SDL_GPU のデバイス (`getDevice`) は要らないので、
+  OpenGL ES などでこの 4 つだけを実装した表でも描ける
 
 ## 構成
 
