@@ -38,6 +38,10 @@ while (view.Receive(line)) { /* UI から届いた JSON */ }
 ```
 
 - flush を空にすると CPU のラスタを動かさない (GPU 版だけ。どちらも無ければ投げる)
+- 透過 (ゲーム画面などに重ねる): 最初の `Tick` より前に `SetTransparent(true)`。背景を塗らず、CPU 版の flush の画素は前乗算アルファ
+  (重ねるときは dst × (1 − a) + src)、GPU 版は描画先へそのまま重ねる。CPU 版は damage 矩形を黒と白の背景に 1 回ずつ描いて
+  差からアルファを求める (PocketJS のソフトウェアラスタは書き込み先を不透明として扱うため。PocketJS 本体の変更は要らない)。
+  ラスタの手間はおよそ 2 倍
 - 失敗は `std::runtime_error`。Rust コアから呼ばれる口では例外を外へ出さない (`TextSource` の実装は投げてよい)
 - `TextSource::LayoutGlyphs` は CPU 版・GPU 版の両方が使う (グリフ画像の配置。カバレッジ 1 byte/px か、α 掛け済み BGRA)
 - GPU 版の詳細 (命令の対応、文字のアトラス、統計 `lastItems` など) は `include/kzpocket/PocketGpu.h`
@@ -96,7 +100,7 @@ bun tools/pocket.ts sdk build --triple x86_64-pc-windows-msvc --toolchain 1.98.1
 
 ## 残り
 
-- 透過 UI (消去色が不透明の黒固定)、CPU 版の TEXT_RUN_XF (変換を無視している)
+- CPU 版の TEXT_RUN_XF (変換を無視している)
 
 ## ライセンス
 

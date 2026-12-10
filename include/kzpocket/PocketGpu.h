@@ -35,6 +35,9 @@ public:
 	void Record(const pocket_frame_input *frame);
 	// 今の描画先へ (x, y) を左上に scale 倍で描く。width/height は論理画面の大きさ (背景の黒に使う)
 	bool Draw(float x, float y, float scale, uint32_t width, uint32_t height);
+	// 透過: 背景の不透明な黒を描かない (描画先へそのまま重ねる)
+	void SetTransparent(bool on) { transparent = on; }
+	bool Transparent() const { return transparent; }
 
 	// 直近の Draw の統計
 	uint32_t lastItems = 0, lastVertices = 0, lastSkipped = 0;
@@ -71,6 +74,7 @@ private:
 	// 組み立て済みのメッシュの元 (命令列の世代と倍率が同じなら組み立て直さない)
 	uint64_t builtGeneration = ~0ull;
 	float builtScale = 0;
+	bool transparent = false, builtTransparent = false;
 	void BeginItem(void *tex, const float clip[4]);
 	void Quad(const float p[8], const float uv[8], const uint32_t c[4]);
 	void Tri(const float p[6], const float uv[6], const uint32_t c[3]);

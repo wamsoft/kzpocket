@@ -75,6 +75,14 @@ public:
 	// 今の描画先へ (x, y) を左上に scale 倍で描く (GPU 版が無ければ false)
 	bool DrawGpu(float x, float y, float scale);
 
+	// ---- 透過 (ゲーム画面などに重ねる)。最初の Tick より前に決める
+	// 有効にすると背景を塗らない。CPU 版の flush の画素は «前乗算アルファの RGBA» になる
+	// (重ねるときは dst × (1 − a) + src)。GPU 版は描画先へそのまま重ねて描く。
+	// CPU 版は damage 矩形を黒と白の背景に 1 回ずつ描き、その差からアルファを求める
+	// (PocketJS のソフトウェアラスタは書き込み先を不透明として扱うため)。ラスタの手間はおよそ 2 倍
+	void SetTransparent(bool on);
+	bool Transparent() const { return transparent; }
+
 	uint32_t Width() const { return width; }
 	uint32_t Height() const { return height; }
 
@@ -86,7 +94,10 @@ private:
 	std::vector<uint8_t> package;
 	FlushFunc flush;
 	uint32_t width, height;
-	std::vector<uint8_t> pixels;   // RGBA8888 (CPU 版の画面)
+	std::vector<uint8_t> pixels;   // RGBA8888 (CPU 版の画面。透過なら前乗算アルファ)
+	bool transparent = false;
+	std::vector<uint8_t> pixelsWhite;   // 透過の CPU 版で使う、白の背景に描いた写し
+	pocket_surface surfaceWhite{};
 	std::unique_ptr<PocketGpu> gpu;
 	pocket_runtime *runtime = nullptr;
 	pocket_guest_quickjs *guest = nullptr;

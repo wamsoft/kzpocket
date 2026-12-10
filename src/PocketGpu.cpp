@@ -226,8 +226,8 @@ bool PocketGpu::Build(float s, uint32_t width, uint32_t height) {
 	lastSkipped = 0;
 	static const float zeroUV[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
 
-	// 背景: 不透明な黒 (CPU 版と同じ)
-	{
+	// 背景: 不透明な黒 (CPU 版と同じ)。透過なら描かない
+	if (!transparent) {
 		const float full[4] = { 0, 0, width * s, height * s };
 		BeginItem(nullptr, full);
 		const float p[8] = { 0, 0, width * s, 0, 0, height * s, width * s, height * s };
@@ -341,7 +341,7 @@ bool PocketGpu::Build(float s, uint32_t width, uint32_t height) {
 
 bool PocketGpu::Draw(float x, float y, float scale, uint32_t width, uint32_t height) {
 	if (scale <= 0) scale = 1;
-	if (builtGeneration != generation || builtScale != scale) {
+	if (builtGeneration != generation || builtScale != scale || builtTransparent != transparent) {
 		Build(scale, width, height);
 		if (atlasFull) {
 			// アトラスが溢れたら空にして組み立て直す (1 フレームに入りきらない量は試作では考えない)
@@ -353,6 +353,7 @@ bool PocketGpu::Draw(float x, float y, float scale, uint32_t width, uint32_t hei
 		for (auto &it : items) if (it.indexCount) drawItems.push_back(it);
 		builtGeneration = generation;
 		builtScale = scale;
+		builtTransparent = transparent;
 	}
 
 	kzgpu_mesh2d_batch batch{};

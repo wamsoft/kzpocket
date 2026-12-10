@@ -195,14 +195,42 @@ struct PocketView::Callbacks {
 			if (vc.clip[2] > (int)(r->x + r->width)) vc.clip[2] = (int)(r->x + r->width);
 			if (vc.clip[3] > (int)(r->y + r->height)) vc.clip[3] = (int)(r->y + r->height);
 			if (vc.clip[0] >= vc.clip[2] || vc.clip[1] >= vc.clip[3]) continue;
-			for (int y = vc.clip[1]; y < vc.clip[3]; y++) {
-				uint8_t *row = surface->pixels + (size_t)y * surface->stride_bytes + (size_t)vc.clip[0] * 4;
-				for (int x = vc.clip[0]; x < vc.clip[2]; x++, row += 4) { row[0] = row[1] = row[2] = 0; row[3] = 255; }
-			}
-			int32_t s = pocket_draw_list_visit(frame->list, frame->resources, 1, &Callbacks::VisitOp, &vc);
+			int32_t s = RenderRect(v, frame, surface, vc, 0);
 			if (s != POCKET_STATUS_OK) return s;
+			if (v->transparent) {
+				// 白の背景にもう 1 回描き、黒の背景の結果との差からアルファを求める。
+				// 重ねる処理 (dst × (1 − a) + src × a) は背景について一次式なので、
+				// 黒の背景の結果 = 前乗算の色、白 − 黒 = 255 × (1 − 全体の a) になる
+				if (v->pixelsWhite.size() != v->pixels.size()) v->pixelsWhite.assign(v->pixels.size(), 0);
+				v->surfaceWhite = *surface;
+				v->surfaceWhite.pixels = v->pixelsWhite.data();
+				VisitContext vw = vc;
+				vw.surface = &v->surfaceWhite;
+				if ((s = RenderRect(v, frame, &v->surfaceWhite, vw, 255)) != POCKET_STATUS_OK) return s;
+				for (int y = vc.clip[1]; y < vc.clip[3]; y++) {
+					size_t off = (size_t)y * surface->stride_bytes + (size_t)vc.clip[0] * 4;
+					uint8_t *b = surface->pixels + off;
+					const uint8_t *w = v->pixelsWhite.data() + off;
+					for (int x = vc.clip[0]; x < vc.clip[2]; x++, b += 4, w += 4) {
+						int diff = ((int)w[0] - b[0]) + ((int)w[1] - b[1]) + ((int)w[2] - b[2]);
+						int a = 255 - (diff + 1) / 3;
+						if (a < 0) a = 0; else if (a > 255) a = 255;
+						for (int k = 0; k < 3; k++) if (b[k] > a) b[k] = (uint8_t)a;
+						b[3] = (uint8_t)a;
+					}
+				}
+			}
 		}
 		return POCKET_STATUS_OK;
+	}
+	// damage 矩形 1 つを背景色 bg (0 = 黒 / 255 = 白、アルファは不透明) で塗ってから命令列を再生する
+	static int32_t RenderRect(PocketView *v, const pocket_frame_input *frame, pocket_surface *surface, VisitContext &vc, uint8_t bg) {
+		for (int y = vc.clip[1]; y < vc.clip[3]; y++) {
+			uint8_t *row = surface->pixels + (size_t)y * surface->stride_bytes + (size_t)vc.clip[0] * 4;
+			for (int x = vc.clip[0]; x < vc.clip[2]; x++, row += 4) { row[0] = row[1] = row[2] = bg; row[3] = 255; }
+		}
+		(void)v;
+		return pocket_draw_list_visit(frame->list, frame->resources, 1, &Callbacks::VisitOp, &vc);
 	}
 	static int32_t RenderWait(void *, uint64_t) { return POCKET_STATUS_OK; }
 	static void RenderRetire(void *, uint64_t) {}
@@ -310,10 +338,16 @@ bool PocketView::EnableGpu(const kzgpu_host_api *api) {
 	if (gpu) return true;
 	if (!PocketGpu::Usable(api)) return false;
 	gpu.reset(new PocketGpu(api, text));
+	gpu->SetTransparent(transparent);
 	return true;
 }
 
 void PocketView::DisableGpu() { gpu.reset(); }
+
+void PocketView::SetTransparent(bool on) {
+	transparent = on;
+	if (gpu) gpu->SetTransparent(on);
+}
 
 bool PocketView::DrawGpu(float x, float y, float scale) {
 	if (!gpu) return false;
