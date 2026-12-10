@@ -1,7 +1,7 @@
 // PocketJS の文字をエンジンのフォント機構で扱う口
 //
 // kzpocket は文字だけはエンジンに頼る (シェイピング・フォールバック・ラスタライズはエンジンごとに違うため)。
-// エンジンごとにこれを実装して PocketView / PocketGpu に渡す (吉里吉里Z は glyphware、jsengine は ThorVG など)。
+// エンジンごとにこれを実装して PocketView / PocketGpu に渡す (吉里吉里Z は glyphware、ほかのエンジンは ThorVG など)。
 // どの関数も PocketJS の Rust コアから (間接に) 呼ばれる。例外を投げてもよい (呼ぶ側が受け止めて失敗扱いにする)
 #pragma once
 

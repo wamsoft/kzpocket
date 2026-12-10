@@ -2,7 +2,7 @@
 //
 // エンジンに依らない: 使うのは kzgpu の関数表と、文字の口 (TextSource) だけ。ふつうは PocketView が持つ
 //   - 吉里吉里Z: 表は TVPGpuGetHostApi()、文字は glyphware
-//   - jsengine など kzgpu を使う他のエンジン: 表は各エンジンが渡すもの、文字はそのエンジンのフォント機構
+//   - kzgpu を使うほかのエンジン: 表は各エンジンが渡すもの、文字はそのエンジンのフォント機構
 //
 // - Record: レンダラーの Render から呼ぶ。DrawList の命令を複製して持ち、使われている画像を GPU のテクスチャへ載せる
 //   (DrawList と画像は Render の間しか借りられないため)

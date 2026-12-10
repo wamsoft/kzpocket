@@ -1,7 +1,7 @@
 # kzpocket
 
 [PocketJS](https://github.com/pocket-nexus/pocketjs) (TSX/Solid + Tailwind 風クラスで書いた UI を QuickJS + Rust コアで
-動かす UI ランタイム) を、**エンジンに依らず**組み込むための共通部。吉里吉里Z (krkrpocket プラグイン) と jsengine で共用する。
+動かす UI ランタイム) を、**エンジンに依らず**組み込むための共通部。吉里吉里Z (krkrpocket プラグイン) と、ほかの SDL_GPU 系エンジンで共用する。
 
 **状態: 研究用。** PocketJS は ABI がまだ固まっておらず、文字計測の口 (`pocket_runtime_set_text_provider`) を足した fork が要る。
 
@@ -88,7 +88,7 @@ bun tools/pocket.ts sdk build --triple x86_64-pc-windows-msvc --toolchain 1.98.1
 - 吉里吉里Z (krkrpocket、Windows x64、2026-12-10): 切り出す前のプラグインと比べ、CPU 版・GPU 版 (等倍・2 倍、
   Vulkan / D3D12) の出力が画素単位で一致
 - 吉里吉里Z: PocketText を `ShapedTextSource` の派生に替えても、CPU 版・GPU 版の出力が画素単位で一致
-- jsengine (GPU 版、Windows x64、2026-12-10): `GlyphwareTextSource` + jsengine の QuickJS-NG (同じコミット) で、
+- 別のエンジン (GPU 版、Windows x64、2026-12-10): `GlyphwareTextSource` + そのエンジンの QuickJS-NG (同じコミット) で、
   表示・ボタン操作・行のやりとりを確認
 
 ## 残り

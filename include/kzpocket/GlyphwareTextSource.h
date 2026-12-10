@@ -1,6 +1,6 @@
 // glyphware (FreeType + HarfBuzz のフォントエンジン) で文字を扱う TextSource
 //
-// glyphware を直接リンクできるエンジン (jsengine など) 向け。吉里吉里Z は本体のフォント機構 (中身は同じ glyphware)
+// glyphware を直接リンクできるエンジン向け。吉里吉里Z は本体のフォント機構 (中身は同じ glyphware)
 // を通す PocketText を使う。どちらも ShapedTextSource の規則で並ぶので、同じフォントなら結果がそろう。
 // CMake で glyphware のターゲットがあるときだけ kzpocket_glyphware として作る
 #pragma once
