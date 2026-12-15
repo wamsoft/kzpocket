@@ -29,7 +29,8 @@ kzpocket::PocketView view(KZPOCKET_PROFILE(pocket_profile), &text, loadFile("hel
     [](int x, int y, int w, int h, const uint8_t *rgba, size_t stride) { /* 画面へ写す */ },
     gpuApi /* kzgpu_host_api*。CPU 版だけなら nullptr */);
 // 毎フレーム
-view.SetPointer(x, y, down);
+view.SetPointer(x, y, down);  // マウス (論理 px、押していなくても毎フレーム)。押下はタッチと同じ扱い
+view.AddScroll(dx, dy);       // ホイール (論理 px、dy が正で下へ)。次の Tick までの分を足し込む
 view.SetButtons(POCKET_BUTTON_CIRCLE);
 view.Tick();
 view.DrawGpu(0, 0, 2.0f);     // GPU 版: ホストの描画中に、今の描画先へ 2 倍で
@@ -37,6 +38,8 @@ std::string line;
 while (view.Receive(line)) { /* UI から届いた JSON */ }
 ```
 
+- マウスを使うときはホスト契約の capabilities とアプリの features に `input.pointer` (ホイールは `input.scroll` も) を入れる。
+  `input.cursor` はアナログスティックで動かす仮想カーソルで、マウスとは別
 - flush を空にすると CPU のラスタを動かさない (GPU 版だけ。どちらも無ければ投げる)
 - 透過 (ゲーム画面などに重ねる): 最初の `Tick` より前に `SetTransparent(true)`。背景を塗らず、CPU 版の flush の画素は前乗算アルファ
   (重ねるときは dst × (1 − a) + src)、GPU 版は描画先へそのまま重ねる。CPU 版は damage 矩形を黒と白の背景に 1 回ずつ描いて

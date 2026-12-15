@@ -56,6 +56,9 @@ public:
 
 	// ---- 入力 (ポインタは論理 px。buttons は POCKET_BUTTON_* の論理和)
 	void SetPointer(float x, float y, bool down);
+	// ホイール・トラックパッドのスクロール (論理 px、 次の Tick までの分を足し込む。 y が正で内容の終わり側へ
+	// = WheelEvent.deltaY と同じ向き)。 ホスト契約とアプリの features に input.scroll が要る
+	void AddScroll(float dx, float dy) { scrollX += dx; scrollY += dy; }
 	void SetButtons(uint32_t mask) { buttons = mask; }
 	uint32_t Buttons() const { return buttons; }
 
@@ -105,6 +108,7 @@ private:
 	uint32_t buttons = 0;
 	float pointerX = 0, pointerY = 0;
 	bool pointerDown = false, pointerValid = false;
+	float scrollX = 0, scrollY = 0;
 
 	bool serviceOpen = false;
 	std::deque<std::string> inbox;   // エンジン → UI

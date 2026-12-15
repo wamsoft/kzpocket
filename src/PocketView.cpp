@@ -248,6 +248,9 @@ struct PocketView::Callbacks {
 		frame.struct_size = sizeof(frame);
 		frame.buttons = v->buttons;
 		frame.pointer = v->pointerValid ? &pointer : nullptr;
+		// スクロールはポインタと一緒に届く (ポインタの無いフレームでは捨てられる)
+		frame.scroll[0] = v->scrollX; frame.scroll[1] = v->scrollY;
+		v->scrollX = v->scrollY = 0;
 		return builder->append(builder->context, &frame);
 	}
 
