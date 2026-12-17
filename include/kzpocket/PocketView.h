@@ -69,6 +69,13 @@ public:
 	// 1 フレーム進めて描く。失敗したら false (状態はログへ)
 	bool Tick();
 
+	// UI が作った texture (ui.uploadTexture の番号) の矩形を、ホストから上書きする (動画のコマなど)。
+	// 番号も、それを描くノードもそのままで、次のフレームから新しい画素で描かれる。
+	// pixels は w*h 画素を詰めたもの (その texture の形式。RGBA8888 なら 1 画素 4 byte)。
+	// Tick の外 (UI のコールバックの中でないところ) から呼ぶ。古い番号・範囲外・大きさ違いは false
+	bool UpdateTexture(int32_t handle, uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint8_t *pixels,
+		size_t length);
+
 	// ---- GPU 版 (kzgpu の 2D メッシュ描画)。最初の Tick より前に有効にする
 	static bool GpuUsable(const kzgpu_host_api *api);
 	bool EnableGpu(const kzgpu_host_api *api);   // api が使えなければ false

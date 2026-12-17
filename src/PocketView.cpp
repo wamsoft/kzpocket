@@ -335,6 +335,12 @@ bool PocketView::Tick() {
 	return true;
 }
 
+bool PocketView::UpdateTexture(int32_t handle, uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint8_t *pixels,
+	size_t length) {
+	if (!runtime || handle < 0 || !pixels) return false;
+	return pocket_runtime_update_texture(runtime, handle, x, y, w, h, pixels, length) == POCKET_STATUS_OK;
+}
+
 bool PocketView::GpuUsable(const kzgpu_host_api *api) { return PocketGpu::Usable(api); }
 
 bool PocketView::EnableGpu(const kzgpu_host_api *api) {
