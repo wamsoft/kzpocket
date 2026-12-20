@@ -61,6 +61,7 @@ while (view.Receive(line)) { /* UI から届いた JSON */ }
 | `include/kzpocket/ShapedTextSource.h` / `src/ShapedTextSource.cpp` | 文字の口の共通部: 計測・折り返し・禁則・グリフの配置とキャッシュ。エンジンは 1 行のシェイピング (`ShapeLine`) と 1 グリフの画像 (`RenderGlyph`) だけを書く |
 | `include/kzpocket/GlyphwareTextSource.h` / `src/GlyphwareTextSource.cpp` | glyphware でそのまま組む `ShapedTextSource` (別ターゲット `kzpocket_glyphware`) |
 | `include/kzpocket/PocketGpu.h` / `src/PocketGpu.cpp` | GPU 版の描画部 (kzgpu の関数表だけを使う) |
+| `include/kzpocket/sdl/` / `src/sdl/` | SDL3 で作るデスクトップアプリの土台 (別ターゲット `kzpocket_sdl`)。下の表 |
 | `include/kzpocket/Utf.h` | UTF-8 / UTF-16 の変換 |
 | `include/kzpocket/pocket_text_provider.h` | PocketJS アーカイブに足した `pocket_runtime_set_text_provider` の宣言 |
 | `src/HostHooks.cpp` | PocketJS のホストフック |
@@ -77,6 +78,7 @@ while (view.Receive(line)) { /* UI から届いた JSON */ }
 | `KZPOCKET_KZGPU_INCLUDE_DIR` | kzgpu の純 C ヘッダーの場所。空なら `third_party/kzgpu` |
 | `KZPOCKET_QUICKJS_TARGET` | エンジンがすでに QuickJS-NG をリンクしていて二重定義になるとき、そのターゲット名 (版の違いに注意) |
 | `KZPOCKET_GLYPHWARE_DIR` | glyphware の checkout。指定すると取り込んで `kzpocket_glyphware` を作る。すでに `glyphware` ターゲットがあればそれを使う |
+| `KZPOCKET_BUILD_SDL` | 既定 ON。`kzpocket_glyphware` と SDL3 (`SDL3::SDL3` か `find_package(SDL3)`) があれば `kzpocket_sdl` を作る |
 
 PocketJS SDK の作り方:
 
@@ -92,6 +94,17 @@ bun tools/pocket.ts sdk build --triple x86_64-pc-windows-msvc --toolchain 1.98.1
 - MSVC 以外では、Rust アーカイブが弱シンボルで持つ C ライブラリ名 (`memcpy` / `wcslen` / `sin` など) を objcopy の
   `--localize-symbols` で閉じ込める。閉じ込めないと実行ファイル全体がそちらを使い、wchar_t が 2 byte の機種では
   `wcslen` が狂う
+
+### kzpocket_sdl
+
+UI を PocketJS、本文の描画と窓を SDL3 で作るデスクトップアプリ (Windows / macOS / Linux) で共通になる部品。
+エンジンに組み込む場合は使わない。
+
+| ヘッダー | 中身 |
+|---|---|
+| `kzpocket/sdl/SdlUiLayer.h` | `.pkb` を `SDL_Renderer` の上で動かす層。状態は `{"type":"state","value":…}` の 1 行で送り (同じなら送らない)、操作は JSON 1 行で受け取る。JSON の解釈はアプリが持つ |
+| `kzpocket/sdl/SdlMesh2D.h` | kzgpu の 2D メッシュの関数表を `SDL_Renderer` で実装する (D3D11/12・Metal・Vulkan・OpenGL・ソフトウェアで動く。kzgpu 本体は要らない) |
+| `kzpocket/sdl/AppSupport.h` | データの根を実行ファイルの場所から探す・設定の場所 (`portable.txt` があれば隣の `settings/`)・OS の言語・Windows の親コンソールへの接続・http / https / mailto だけを開く URL・ネイティブのダイアログ (結果を SDL のイベントでメインスレッドへ戻す)・窓とレンダラー (主ディスプレイの倍率)・画面の無いところで描くメモリ上の描画面 |
 
 ## 確認
 
