@@ -1,0 +1,29 @@
+{
+  "comment": "共有フォントフォルダへ入れるフォントの一覧 (kzpocket_sdl の FontInstaller が読む)。url は版を固定し、size と sha256 は取得したものと照合する。group でアプリが入れるものを選ぶ。NotoSerifJP-*.otf の中身は Noto Serif CJK JP (family 名もそれ)",
+  "files": [
+    {"file": "NotoSansJP-Regular.otf", "family": "Noto Sans JP", "group": "sans", "size": 4533028,
+     "sha256": "dff723ba59d57d136764a04b9b2d03205544f7cd785a711442d6d2d085ac5073",
+     "url": "https://github.com/notofonts/noto-cjk/raw/Sans2.004/Sans/SubsetOTF/JP/NotoSansJP-Regular.otf"},
+    {"file": "NotoSansJP-Bold.otf", "family": "Noto Sans JP", "group": "sans", "size": 4656448,
+     "sha256": "1b0edfb500b73a4fa8a4fcaae1bbbd403994e08e73e3e0da37e70d3853f42c5f",
+     "url": "https://github.com/notofonts/noto-cjk/raw/Sans2.004/Sans/SubsetOTF/JP/NotoSansJP-Bold.otf"},
+    {"file": "licenses/NotoSansCJK-OFL.txt", "group": "sans", "size": 4301,
+     "sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2",
+     "url": "https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/LICENSE"},
+    {"file": "NotoSerifJP-Regular.otf", "family": "Noto Serif CJK JP", "group": "serif", "size": 24573864,
+     "sha256": "d9854c7a8ef170b5a7932558856fd64eb8de0b007cd823fed6f9f514ad2803d3",
+     "url": "https://github.com/notofonts/noto-cjk/raw/Serif2.003/Serif/OTF/Japanese/NotoSerifCJKjp-Regular.otf"},
+    {"file": "NotoSerifJP-Bold.otf", "family": "Noto Serif CJK JP", "group": "serif", "size": 25552244,
+     "sha256": "861a2b2c0e24b23745c262be8c3fdef63f12628f0492fb120ee51aa55c503af8",
+     "url": "https://github.com/notofonts/noto-cjk/raw/Serif2.003/Serif/OTF/Japanese/NotoSerifCJKjp-Bold.otf"},
+    {"file": "licenses/NotoSerifCJK-OFL.txt", "group": "serif", "size": 4301,
+     "sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2",
+     "url": "https://raw.githubusercontent.com/notofonts/noto-cjk/Serif2.003/Serif/LICENSE"},
+    {"file": "NotoSansSymbols2-Regular.ttf", "family": "Noto Sans Symbols 2", "group": "symbols", "size": 671568,
+     "sha256": "c4a0a80f0041ce4be81e2478faad22776d23edb98ae3f0d19bd37044820ecf9d",
+     "url": "https://github.com/notofonts/notofonts.github.io/raw/c16b117609abbe4e60b3f2bd4433bdb3d0accb2e/fonts/NotoSansSymbols2/unhinted/ttf/NotoSansSymbols2-Regular.ttf"},
+    {"file": "licenses/NotoSansSymbols2-OFL.txt", "group": "symbols", "size": 4383,
+     "sha256": "b118dd41337806a5d4797052c77caf3bd096aed783e5eb21b4d11154351e1ac0",
+     "url": "https://raw.githubusercontent.com/notofonts/symbols/NotoSansSymbols2-v2.008/OFL.txt"}
+  ]
+}

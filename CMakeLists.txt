@@ -147,14 +147,16 @@ endif ()
 
 # --- SDL3 で作るデスクトップアプリの土台 (kzpocket_glyphware と SDL3 があるときだけ)
 #   SdlUiLayer (UI を SDL_Renderer の上で動かす)・SdlMesh2D (kzgpu の 2D メッシュを SDL_Renderer で)・
-#   AppSupport (データの根・設定の場所・言語・コンソール・URL・ダイアログ・窓)
+#   AppSupport (データの根・設定の場所・言語・コンソール・URL・ダイアログ・窓)・
+#   FontInstaller (共有フォントフォルダへ fonts.json のフォントを curl で入れる)
 option(KZPOCKET_BUILD_SDL "Build kzpocket_sdl when SDL3 is available" ON)
 if (KZPOCKET_BUILD_SDL AND TARGET kzpocket_glyphware)
 	if (NOT TARGET SDL3::SDL3)
 		find_package(SDL3 CONFIG QUIET)
 	endif ()
 	if (TARGET SDL3::SDL3)
-		add_library(kzpocket_sdl STATIC src/sdl/SdlUiLayer.cpp src/sdl/SdlMesh2D.cpp src/sdl/AppSupport.cpp)
+		add_library(kzpocket_sdl STATIC src/sdl/SdlUiLayer.cpp src/sdl/SdlMesh2D.cpp src/sdl/AppSupport.cpp
+			src/sdl/FontInstaller.cpp)
 		set_property(TARGET kzpocket_sdl PROPERTY POSITION_INDEPENDENT_CODE ON)
 		target_link_libraries(kzpocket_sdl PUBLIC kzpocket_glyphware SDL3::SDL3)
 	endif ()
