@@ -25,6 +25,9 @@ public:
 	/// fonts: UI の文字のフォント (先頭が主、残りはフォールバック。開けないものは飛ばす。1 つも開けなければ投げる)
 	SdlUiLayer(SDL_Renderer *renderer, const Profile &profile, const std::string &pkb,
 	           const std::vector<std::string> &fonts);
+	/// UI のパッケージをメモリから渡す (実行ファイルに埋め込んだときなど)
+	SdlUiLayer(SDL_Renderer *renderer, const Profile &profile, std::vector<uint8_t> package,
+	           const std::vector<std::string> &fonts);
 	~SdlUiLayer();
 	SdlUiLayer(const SdlUiLayer &) = delete;
 	SdlUiLayer &operator=(const SdlUiLayer &) = delete;
@@ -43,6 +46,9 @@ public:
 	void Draw(float scale);
 	/// UI から届いた操作 (JSON 1 行)。無ければ false
 	bool Receive(std::string &line);
+
+	/// UI の文字と同じ測り方での 1 行の幅 (論理 px)。slot は PocketJS のフォントの番号 (1 = text-sm)
+	float TextWidth(const std::string &utf8, uint32_t slot = 1) const;
 
 	PocketView &View() { return *view_; }
 

@@ -4,6 +4,7 @@
 #include <kzpocket/PocketGpu.h>
 #include <kzpocket/sdl/SdlMesh2D.h>
 
+#include <limits>
 #include <stdexcept>
 
 namespace kzpocket::sdl {
@@ -23,13 +24,20 @@ bool loadFile(const std::string &path, std::vector<uint8_t> &out) {
 	return true;
 }
 
+std::vector<uint8_t> loadPackage(const std::string &pkb) {
+	std::vector<uint8_t> package;
+	if (!loadFile(pkb, package)) throw std::runtime_error("cannot read UI package: " + pkb);
+	return package;
+}
+
 } // namespace
 
 SdlUiLayer::SdlUiLayer(SDL_Renderer *renderer, const Profile &profile, const std::string &pkb,
-                       const std::vector<std::string> &fonts) {
-	std::vector<uint8_t> package;
-	if (!loadFile(pkb, package)) throw std::runtime_error("cannot read UI package: " + pkb);
+                       const std::vector<std::string> &fonts)
+	: SdlUiLayer(renderer, profile, loadPackage(pkb), fonts) {}
 
+SdlUiLayer::SdlUiLayer(SDL_Renderer *renderer, const Profile &profile, std::vector<uint8_t> package,
+                       const std::vector<std::string> &fonts) {
 	std::vector<std::shared_ptr<glyphware::Face>> faces;
 	for (const std::string &path : fonts) {
 		std::vector<uint8_t> bytes;
@@ -62,6 +70,13 @@ bool SdlUiLayer::SetState(const std::string &valueJson) {
 void SdlUiLayer::SetPointer(float x, float y, bool down) { view_->SetPointer(x, y, down); }
 
 void SdlUiLayer::AddScroll(float dx, float dy) { view_->AddScroll(dx, dy); }
+
+float SdlUiLayer::TextWidth(const std::string &utf8, uint32_t slot) const {
+	if (utf8.empty()) return 0.0f;
+	float w = 0.0f, h = 0.0f;
+	text_->Measure(utf8, slot, 0.0f, std::numeric_limits<float>::quiet_NaN(), w, h);
+	return w;
+}
 
 bool SdlUiLayer::Tick() { return view_->Tick(); }
 
