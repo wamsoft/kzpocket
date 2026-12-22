@@ -1,5 +1,7 @@
 #include "kzpocket/sdl/FontInstaller.h"
 
+#include "Utf8Path.h"
+
 #include <SDL3/SDL.h>
 
 #include <algorithm>
@@ -24,8 +26,6 @@ namespace fs = std::filesystem;
 
 namespace kzpocket::sdl {
 namespace {
-
-fs::path u8(const std::string &s) { return fs::u8path(s); }
 
 // ---------------------------------------------------------------------------
 // SHA-256 (FIPS 180-4)
@@ -279,9 +279,9 @@ private:
 bool safeRelative(const std::string &file) {
 	if (file.empty() || file.find('\\') != std::string::npos || file.find(':') != std::string::npos) return false;
 	if (file.front() == '/') return false;
-	const fs::path p = u8(file);
+	const fs::path p = pathOf(file);
 	for (const fs::path &part : p) {
-		const std::string s = part.u8string();
+		const std::string s = utf8(part);
 		if (s == ".." || s == "." || s.empty()) return false;
 	}
 	return true;
@@ -318,7 +318,7 @@ std::string sha256Hex(const void *data, size_t len) {
 }
 
 std::string sha256File(const std::string &path) {
-	std::ifstream in(u8(path), std::ios::binary);
+	std::ifstream in(pathOf(path), std::ios::binary);
 	if (!in) return std::string();
 	Sha256 h;
 	std::vector<char> buf(1 << 16);
@@ -367,10 +367,10 @@ bool parseFontManifest(const std::string &json, std::vector<FontAsset> &out, std
 }
 
 bool isAssetInstalled(const std::string &dir, const FontAsset &a) {
-	const fs::path p = u8(dir) / u8(a.file);
+	const fs::path p = pathOf(dir) / pathOf(a.file);
 	std::error_code ec;
 	if (!fs::is_regular_file(p, ec) || fs::file_size(p, ec) != a.size || ec) return false;
-	return sha256File(p.u8string()) == a.sha256;
+	return sha256File(utf8(p)) == a.sha256;
 }
 
 std::string FontInstaller::curlPath() {
@@ -379,7 +379,7 @@ std::string FontInstaller::curlPath() {
 	// PATH に置かれた別の curl を拾わないように、Windows に付いているもの (System32) を使う
 	wchar_t sys[MAX_PATH] = {};
 	const UINT n = GetSystemDirectoryW(sys, MAX_PATH);
-	if (n > 0 && n < MAX_PATH) cand.push_back((fs::path(std::wstring(sys, n)) / "curl.exe").u8string());
+	if (n > 0 && n < MAX_PATH) cand.push_back(utf8(fs::path(std::wstring(sys, n)) / "curl.exe"));
 #else
 	cand.push_back("/usr/bin/curl");
 	cand.push_back("/bin/curl");
@@ -388,7 +388,7 @@ std::string FontInstaller::curlPath() {
 #endif
 	for (const std::string &c : cand) {
 		std::error_code ec;
-		if (fs::is_regular_file(u8(c), ec)) return c;
+		if (fs::is_regular_file(pathOf(c), ec)) return c;
 	}
 	return std::string();
 }
@@ -429,15 +429,15 @@ FontInstaller::Result FontInstaller::run(const std::vector<FontAsset> &assets, c
 	}
 	uint64_t done = 0;
 	for (const FontAsset *a : todo) {
-		const fs::path dest = u8(dir) / u8(a->file);
+		const fs::path dest = pathOf(dir) / pathOf(a->file);
 		std::error_code ec;
 		fs::create_directories(dest.parent_path(), ec);
 		if (ec) {
-			r.error = "フォルダを作れませんでした: " + dest.parent_path().u8string();
+			r.error = "フォルダを作れませんでした: " + utf8(dest.parent_path());
 			return r;
 		}
 		std::string err;
-		if (!fetch(*a, dest.u8string(), done, total, progress, err)) {
+		if (!fetch(*a, utf8(dest), done, total, progress, err)) {
 			r.cancelled = cancel_;
 			r.error = cancel_ ? std::string("取り消しました") : a->file + ": " + err;
 			return r;
@@ -487,7 +487,7 @@ bool FontInstaller::fetch(const FontAsset &a, const std::string &dest, uint64_t 
 		SDL_DestroyProcess(proc);
 	};
 
-	std::ofstream out(u8(part), std::ios::binary | std::ios::trunc);
+	std::ofstream out(pathOf(part), std::ios::binary | std::ios::trunc);
 	if (!out) {
 		SDL_KillProcess(proc, true);
 		SDL_WaitProcess(proc, true, nullptr);
@@ -528,7 +528,7 @@ bool FontInstaller::fetch(const FontAsset &a, const std::string &dest, uint64_t 
 
 	std::error_code ec;
 	auto fail = [&](const std::string &msg) {
-		fs::remove(u8(part), ec);
+		fs::remove(pathOf(part), ec);
 		err = msg;
 		return false;
 	};
@@ -538,12 +538,12 @@ bool FontInstaller::fetch(const FontAsset &a, const std::string &dest, uint64_t 
 	if (!writeOk) return fail("書き込めませんでした: " + part);
 	if (got != a.size) return fail("大きさが一覧と合いません (" + std::to_string(got) + " / " + std::to_string(a.size) + ")");
 	if (hash.hex() != a.sha256) return fail("SHA-256 が一覧と合いません (取得先が変わった可能性があります)");
-	fs::rename(u8(part), u8(dest), ec);
+	fs::rename(pathOf(part), pathOf(dest), ec);
 	if (ec) {
 		// Windows で使用中のファイルへは名前を変えられないので、消してからもう一度
 		std::error_code ec2;
-		fs::remove(u8(dest), ec2);
-		fs::rename(u8(part), u8(dest), ec);
+		fs::remove(pathOf(dest), ec2);
+		fs::rename(pathOf(part), pathOf(dest), ec);
 		if (ec) return fail("置けませんでした: " + dest + " (" + ec.message() + ")");
 	}
 	return true;
