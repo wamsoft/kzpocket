@@ -77,13 +77,16 @@ while (view.Receive(line)) { /* UI から届いた JSON */ }
 
 | 変数 | 意味 |
 |---|---|
-| `KZPOCKET_SDK_DIR` | `bun tools/pocket.ts sdk build --triple <triple>` で作った PocketJS C SDK。既定は同じ階層の `pocketjs/.pocket-build/validation/sdk/win64-text` |
+| `KZPOCKET_SDK_DIR` | `bun tools/pocket.ts sdk build --triple <triple>` で作った PocketJS C SDK。既定は同じ階層の `pocketjs/.pocket-build/validation/sdk/win64-text`。無ければビルドフォルダの `pocket-sdk` を使い、それも無ければ作る |
+| `KZPOCKET_AUTO_SDK` | 既定 ON。OFF なら SDK を作らず、見つからないときはエラーにする |
+| `POCKETJS_DIR` | SDK を作るときの PocketJS のソース。既定は同じ階層の `pocketjs`。無ければ GitHub から `KZPOCKET_POCKETJS_REV` の版を取る |
 | `KZPOCKET_KZGPU_INCLUDE_DIR` | kzgpu の純 C ヘッダーの場所。空なら `third_party/kzgpu` |
 | `KZPOCKET_QUICKJS_TARGET` | エンジンがすでに QuickJS-NG をリンクしていて二重定義になるとき、そのターゲット名 (版の違いに注意) |
 | `KZPOCKET_GLYPHWARE_DIR` | glyphware の checkout。指定すると取り込んで `kzpocket_glyphware` を作る。すでに `glyphware` ターゲットがあればそれを使う |
 | `KZPOCKET_BUILD_SDL` | 既定 ON。`kzpocket_glyphware` と SDL3 (`SDL3::SDL3` か `find_package(SDL3)`) があれば `kzpocket_sdl` を作る |
 
-PocketJS SDK の作り方:
+PocketJS SDK は、bun と cargo (Rust) があれば configure のときに作る (Windows x64・macOS・Linux・Android)。
+ほかの環境向けや、作ったものを使い回すときは自分で作り、`KZPOCKET_SDK_DIR` で渡す:
 
 ```bash
 git clone -b krkrz-text-provider https://github.com/wamsoft/pocketjs.git ../pocketjs

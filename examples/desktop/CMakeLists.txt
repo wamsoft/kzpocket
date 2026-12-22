@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 # kzpocket_sdl で作るデスクトップアプリの見本 (docs/アプリの作り方.md)
-# 先に tools/build_ui.sh を動かす (data/kzhello.pkb と host/export/pocket_profile.h ができる)
+# 先に kzpocket の tools/build_ui.sh を動かす (data/kzhello.pkb と host/export/pocket_profile.h ができる)
 
 if(NOT CMAKE_TOOLCHAIN_FILE AND DEFINED ENV{VCPKG_ROOT})
     set(CMAKE_TOOLCHAIN_FILE "$ENV{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake" CACHE FILEPATH "vcpkg toolchain")
@@ -35,7 +35,7 @@ else()
 endif()
 find_package(SDL3 CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
-add_subdirectory("${KZPOCKET_DIR}" "${CMAKE_BINARY_DIR}/_local/kzpocket")   # KZPOCKET_SDK_DIR は README
+add_subdirectory("${KZPOCKET_DIR}" "${CMAKE_BINARY_DIR}/_local/kzpocket")   # PocketJS の SDK も用意する
 
 # WIN32: コンソール窓を出さない。標準出力は main.cpp の attachParentConsole で親へ繋ぐ
 add_executable(kzhello WIN32 src/main.cpp)
