@@ -130,6 +130,18 @@ cmake -DKZPOCKET_SDK_TRIPLE=x86_64-pc-windows-msvc -P tools/build_sdk.cmake
 
 Rust のターゲットが入っていなければ `rustup target add --toolchain <版> <triple>` で足しておく。
 
+#### 作成済みを公開する
+
+Actions の `sdk` (`.github/workflows/sdk.yml`。手動) が、環境ごとに作り、`PREBUILT` で取ってリンクできるかまで確かめる。
+
+1. `publish` を選んで動かす。Release の下書き (`pocket-sdk-<PocketJS の版>-<加工の版>`) ができる
+2. 下書きを公開する
+3. 一緒に付いている `pocket_sdk_prebuilt.json` を `cmake/` に入れてコミットする
+
+公開したものは差し替えない。PocketJS の版か `PocketSdkBuild.cmake` の `_kzp_post` が変われば、別の名前で出す。
+手元では `python tools/package_sdk.py build <triple> --out dist --allow-local-paths` で同じものを試せるが、
+ライブラリの中にホームのパスが残るので公開しない。使用許諾は、アーカイブの `LICENSE` と `licenses/` に入る。
+
 ### コンパイラごとの注意
 
 - MSVC では `/Zc:__cplusplus` を付ける (PocketJS の ABI ヘッダーが `__cplusplus` を見る)。`kzpocket` の PUBLIC に入れてある
