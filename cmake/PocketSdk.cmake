@@ -1,7 +1,8 @@
 # PocketJS の C SDK を用意する (kzpocket の CMakeLists.txt から読む)
 #
 # KZPOCKET_SDK_DIR を渡せば、いつもそれを使う。渡さないときは KZPOCKET_SDK_SOURCE で決まる:
-#   AUTO      bun と cargo (Rust) があればソースから作り、無ければ作成済みを取る (既定)
+#   AUTO      bun と cargo (Rust) があればソースから作り、無ければ作成済みを取る (既定)。cargo に
+#             目的の環境の標準ライブラリが無いとき (クロスビルドなど) も作成済みを取る
 #   BUILD     必ずソースから作る。作れなければ止める
 #   PREBUILT  必ず作成済みを取る。取れない・SHA-256 が合わなければ止める。配布物のビルドはこれに固定する
 # 作成済みの一覧は cmake/pocket_sdk_prebuilt.json。
@@ -200,10 +201,15 @@ function(_kzpocket_resolve_sdk out out_how)
 		endif ()
 	endif ()
 	if (NOT sdk)
+		set(need "bun and cargo (Rust) are needed to build it")
+		if (KZPOCKET_SDK_SOURCE STREQUAL "AUTO" AND how)
+			set(need "${how}")
+			message(STATUS "kzpocket: not building the PocketJS SDK: ${how}")
+		endif ()
 		_kzpocket_sdk_prebuilt("${triple}" sdk why)
 		set(how "prebuilt")
 		if (NOT sdk AND KZPOCKET_SDK_SOURCE STREQUAL "AUTO")
-			message(FATAL_ERROR "kzpocket: PocketJS SDK not found. bun and cargo (Rust) are needed to build it, "
+			message(FATAL_ERROR "kzpocket: PocketJS SDK not found. ${need}, "
 				"and it cannot be downloaded either: ${why}. Or pass -DKZPOCKET_SDK_DIR=<sdk>")
 		elseif (NOT sdk)
 			message(FATAL_ERROR "kzpocket: ${why} (KZPOCKET_SDK_SOURCE=PREBUILT)")
