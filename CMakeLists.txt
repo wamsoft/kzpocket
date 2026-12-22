@@ -10,10 +10,11 @@ cmake_minimum_required(VERSION 3.19)
 #   kzpocket_sdl      … SDL3 のデスクトップアプリの土台 (kzpocket_glyphware と SDL3 があるとき。KZPOCKET_BUILD_SDL)
 #
 # 変数:
-#   KZPOCKET_SDK_DIR           `bun tools/pocket.ts sdk build --triple <triple>` で作った PocketJS C SDK
-#                              (include/pocket, lib/<triple>/, src/guest-quickjs/)。
-#                              見つからなければ PocketJS のソースから作る (cmake/PocketSdk.cmake)
-#   KZPOCKET_AUTO_SDK          OFF なら SDK を作らず、見つからないときはエラーにする
+#   KZPOCKET_SDK_DIR           手元にある PocketJS C SDK (include/pocket, lib/<triple>/, src/guest-quickjs/)。空なら下の方法で用意する
+#   KZPOCKET_SDK_SOURCE        AUTO (既定) / BUILD (ソースから作る) / PREBUILT (作成済みを取る)。cmake/PocketSdk.cmake
+#   KZPOCKET_SDK_TRIPLE        SDK の環境。空ならコンパイラから決める。知らない環境ではここに渡す
+#                              (作り方は KZPOCKET_SDK_TOOLCHAIN・_CARGO_ARGS・_RUSTFLAGS・_ENV。cmake/PocketSdkBuild.cmake)
+#   KZPOCKET_AUTO_SDK          OFF なら SDK を作らず取りもせず、すでにあるものが見つからないときはエラーにする
 #   POCKETJS_DIR               SDK を作るときの PocketJS のソース (無ければ GitHub の KZPOCKET_POCKETJS_REV)
 #   KZPOCKET_KZGPU_INCLUDE_DIR kzgpu の純 C ヘッダー (kzgpu_host_api.h / kzgpu_mesh2d.h) の場所。
 #                              空なら third_party/kzgpu の写しを使う
@@ -30,9 +31,7 @@ if (NOT CMAKE_CXX_STANDARD OR CMAKE_CXX_STANDARD LESS 17)
 endif ()
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-set(_KZP_SDK_DEFAULT "${CMAKE_CURRENT_SOURCE_DIR}/../pocketjs/.pocket-build/validation/sdk/win64-text")
-set(KZPOCKET_SDK_DIR "${_KZP_SDK_DEFAULT}"
-	CACHE PATH "PocketJS C SDK directory")
+set(KZPOCKET_SDK_DIR "" CACHE PATH "Existing PocketJS C SDK directory (empty: see KZPOCKET_SDK_SOURCE)")
 set(KZPOCKET_KZGPU_INCLUDE_DIR "" CACHE PATH "kzgpu pure C headers (empty: bundled copy)")
 set(KZPOCKET_QUICKJS_TARGET "" CACHE STRING "Existing QuickJS-NG target to use instead of the bundled one")
 include(cmake/PocketSdk.cmake)   # KZPOCKET_SDK_RESOLVED を決める
@@ -62,7 +61,11 @@ file(GLOB _POCKET_LIB "${KZPOCKET_SDK_RESOLVED}/lib/*/pocket_runtime.lib" "${KZP
 if (NOT _POCKET_LIB)
 	message(FATAL_ERROR "kzpocket: PocketJS SDK not found in ${KZPOCKET_SDK_RESOLVED}")
 endif ()
-add_library(kzpocket_guest STATIC ${KZPOCKET_SDK_RESOLVED}/src/guest-quickjs/guest.c)
+set(_POCKET_GUEST ${KZPOCKET_SDK_RESOLVED}/src/guest-quickjs/guest.c)
+if (MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+	set(_POCKET_GUEST src/GuestMsvcX86.c)   # 中で guest.c を読む
+endif ()
+add_library(kzpocket_guest STATIC ${_POCKET_GUEST})
 target_include_directories(kzpocket_guest PUBLIC
 	${KZPOCKET_SDK_RESOLVED}/include ${KZPOCKET_SDK_RESOLVED}/include/pocket ${KZPOCKET_SDK_RESOLVED}/src/guest-quickjs)
 set_property(TARGET kzpocket_guest PROPERTY C_STANDARD 11)

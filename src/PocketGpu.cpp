@@ -83,7 +83,7 @@ void PocketGpu::SyncTexture(const pocket_render_resources *res, int32_t handle) 
 	if (t.tex && hasRev && t.hasRevision && t.revision == rev) return;
 	if (t.tex && !hasRev && t.hasRevision == false && t.revision == generation + 1) return; // 同じ記録の中で 2 度目
 
-	pocket_texture_view view{};
+	alignas(8) pocket_texture_view view{};   // 32 bit の MSVC では、書かないと 8 byte 境界にならず Rust 側に断られる
 	view.struct_size = sizeof(view);
 	if (!res->texture || res->texture(res->context, handle, &view) != POCKET_STATUS_OK || !view.pixels || !view.width || !view.height) return;
 	const uint32_t w = view.width, h = view.height;
