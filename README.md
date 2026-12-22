@@ -77,29 +77,64 @@ while (view.Receive(line)) { /* UI から届いた JSON */ }
 
 | 変数 | 意味 |
 |---|---|
-| `KZPOCKET_SDK_DIR` | `bun tools/pocket.ts sdk build --triple <triple>` で作った PocketJS C SDK。既定は同じ階層の `pocketjs/.pocket-build/validation/sdk/win64-text`。無ければビルドフォルダの `pocket-sdk` を使い、それも無ければ作る |
-| `KZPOCKET_AUTO_SDK` | 既定 ON。OFF なら SDK を作らず、見つからないときはエラーにする |
+| `KZPOCKET_SDK_DIR` | 手元にある PocketJS C SDK。渡せばいつもこれを使う (PocketJS の版か環境が違えば止める)。空なら次の変数で決まる |
+| `KZPOCKET_SDK_SOURCE` | `AUTO` (既定) / `BUILD` / `PREBUILT`。下の「PocketJS の C SDK」 |
+| `KZPOCKET_AUTO_SDK` | 既定 ON。OFF なら SDK を作らず取りもせず、すでにあるものが見つからないときはエラーにする |
 | `POCKETJS_DIR` | SDK を作るときの PocketJS のソース。既定は同じ階層の `pocketjs`。無ければ GitHub から `KZPOCKET_POCKETJS_REV` の版を取る |
 | `KZPOCKET_KZGPU_INCLUDE_DIR` | kzgpu の純 C ヘッダーの場所。空なら `third_party/kzgpu` |
 | `KZPOCKET_QUICKJS_TARGET` | エンジンがすでに QuickJS-NG をリンクしていて二重定義になるとき、そのターゲット名 (版の違いに注意) |
 | `KZPOCKET_GLYPHWARE_DIR` | glyphware の checkout。指定すると取り込んで `kzpocket_glyphware` を作る。すでに `glyphware` ターゲットがあればそれを使う |
 | `KZPOCKET_BUILD_SDL` | 既定 ON。`kzpocket_glyphware` と SDL3 (`SDL3::SDL3` か `find_package(SDL3)`) があれば `kzpocket_sdl` を作る |
 
-PocketJS SDK は、bun と cargo (Rust) があれば configure のときに作る (Windows x64・macOS・Linux・Android)。
-ほかの環境向けや、作ったものを使い回すときは自分で作り、`KZPOCKET_SDK_DIR` で渡す:
+### PocketJS の C SDK
+
+`KZPOCKET_SDK_SOURCE` で、どこから用意するかを選ぶ:
+
+| 値 | 動き |
+|---|---|
+| `AUTO` | bun と cargo (Rust) があればソースから作り、無ければ作成済みを取る |
+| `BUILD` | 必ずソースから作る。作れなければ止める |
+| `PREBUILT` | 必ず作成済みを取る。取れないか SHA-256 が合わなければ止める |
+
+作成済みの一覧は `cmake/pocket_sdk_prebuilt.json` (場所は `KZPOCKET_SDK_PREBUILT_LIST` で変えられる)。
+**まだ公開していないので一覧は空で、今の `PREBUILT` は必ず止まる。**
+
+configure の最後の `kzpocket: PocketJS SDK:` の行に、使った SDK の場所・用意のしかた・PocketJS の版・環境・Rust の版が出る。
+
+ソースから作ったものは共通の置き場に残り、ほかのビルドフォルダやアプリでも使い回す。置き場は `KZPOCKET_SDK_CACHE_DIR`
+(CMake の変数か環境変数)、無ければ `$XDG_CACHE_HOME/kzpocket/sdk`、`~/.cache/kzpocket/sdk` の順。PocketJS の版
+(手元のソースを直していればその内容)・環境・下の作り方の変数が違えば別のフォルダになるので、消して作り直す必要はない。
+
+環境はコンパイラから決める (Windows x64 / x86 / ARM64・macOS・Linux・Android)。ほかの環境向けは次で渡す:
+
+| 変数 | 意味 |
+|---|---|
+| `KZPOCKET_SDK_TRIPLE` | Rust の triple か、ターゲット定義の `.json` |
+| `KZPOCKET_SDK_TOOLCHAIN` | Rust の版。空なら PocketJS の既定。nightly は日付付き (`nightly-2026-07-02` など) にすると、いつ作っても同じ版になる |
+| `KZPOCKET_SDK_CARGO_ARGS` | cargo に足す引数の列 (`-Zbuild-std=core,alloc;-Zjson-target-spec` など) |
+| `KZPOCKET_SDK_RUSTFLAGS` | rustc に足す引数の列 |
+| `KZPOCKET_SDK_ENV` | 作るときの環境変数の列 (`名前=値`) |
+
+この作り方の変数か `.json` を渡したときは作成済みを使わず、`PREBUILT` なら止まる。
+
+アプリのビルドとは別に、SDK だけを作ることもできる。置き場も変数も同じで、最後の行に SDK の場所が出る。
+`-DOUT=` を渡せばそこへ写す (先にあるフォルダには書かない):
 
 ```bash
-git clone -b krkrz-text-provider https://github.com/wamsoft/pocketjs.git ../pocketjs
-cd ../pocketjs
-bun install
-bun tools/pocket.ts sdk build --triple x86_64-pc-windows-msvc --toolchain 1.98.1 \
-    --out .pocket-build/validation/sdk/win64-text
+cmake -DKZPOCKET_SDK_TRIPLE=x86_64-pc-windows-msvc -P tools/build_sdk.cmake
 ```
+
+Rust のターゲットが入っていなければ `rustup target add --toolchain <版> <triple>` で足しておく。
+
+### コンパイラごとの注意
 
 - MSVC では `/Zc:__cplusplus` を付ける (PocketJS の ABI ヘッダーが `__cplusplus` を見る)。`kzpocket` の PUBLIC に入れてある
 - MSVC 以外では、Rust アーカイブが弱シンボルで持つ C ライブラリ名 (`memcpy` / `wcslen` / `sin` など) を objcopy の
   `--localize-symbols` で閉じ込める。閉じ込めないと実行ファイル全体がそちらを使い、wchar_t が 2 byte の機種では
   `wcslen` が狂う
+- 32 bit の MSVC はスタックを 4 byte 境界にしか揃えないが、Rust 側は 8 byte 境界に無い構造体を断る。ゲストは
+  `src/GuestMsvcX86.c` を通して揃えた写しを渡す。`int64_t` や `double` を持つ PocketJS の構造体をローカル変数で
+  渡すときは `alignas(8)` を付ける
 
 ### kzpocket_sdl
 
