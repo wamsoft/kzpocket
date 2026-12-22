@@ -325,12 +325,45 @@ function(_kzpocket_build_sdk src triple out)
 	file(RENAME "${dest}" "${out}")
 endfunction()
 
+# AUTO で、作るより作成済みに回した方がよいか。cargo はあっても triple の標準ライブラリが無ければ、訳を out に入れる
+# (rustup を使わない Rust でのクロスビルドなど)。作成済みで代わりにならないとき (作り方の指定や、手を入れた PocketJS)
+# と、分からないときは空。そのまま作って、だめなら cargo のエラーで止まる
+function(_kzpocket_missing_std src triple rev id out)
+	set(${out} "" PARENT_SCOPE)
+	string(FIND "${rev}" "${KZPOCKET_POCKETJS_REV}" at)
+	if (NOT KZPOCKET_SDK_SOURCE STREQUAL "AUTO" OR triple MATCHES "\\.json$" OR KZPOCKET_SDK_TOOLCHAIN OR KZPOCKET_SDK_CARGO_ARGS
+			OR KZPOCKET_SDK_RUSTFLAGS OR id MATCHES "dirty" OR NOT at EQUAL 0)
+		return()
+	endif ()
+	# PocketJS は、cargo の隣の rustc を rust-toolchain.toml と同じ版で使う
+	set(env ${KZPOCKET_SDK_ENV})
+	set(add "rustup target add ${triple}")
+	file(STRINGS "${src}/rust-toolchain.toml" channel REGEX "^channel *= *\"[^\"]+\"")
+	if (channel MATCHES "\"([^\"]+)\"")
+		list(APPEND env "RUSTUP_TOOLCHAIN=${CMAKE_MATCH_1}")
+		set(add "rustup target add --toolchain ${CMAKE_MATCH_1} ${triple}")
+	endif ()
+	get_filename_component(bin "${KZPOCKET_CARGO}" DIRECTORY)
+	find_program(KZPOCKET_RUSTC rustc HINTS "${bin}")
+	execute_process(COMMAND "${CMAKE_COMMAND}" -E env ${env} "${KZPOCKET_RUSTC}" --print target-libdir --target "${triple}"
+		OUTPUT_VARIABLE dir OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE r ERROR_QUIET)
+	if (NOT r EQUAL 0 OR NOT dir)
+		return()
+	endif ()
+	file(TO_CMAKE_PATH "${dir}" dir)
+	file(GLOB core "${dir}/libcore-*.rlib")
+	if (NOT core)
+		set(${out} "${KZPOCKET_RUSTC} has no standard library for ${triple} (${add})" PARENT_SCOPE)
+	endif ()
+endfunction()
+
 # ソースから SDK を用意する。置き場に同じものがあればそれを使い、無ければ作って残す。
 #   local      版の分からないソースや、置き場に書けないときに作る場所
 #   may_build  FALSE なら探すだけ
-# out は SDK の場所 (無ければ空)、out_how はログに出す説明
+# out は SDK の場所 (無ければ空)、out_how はログに出す説明 (作れるのに作らなかったときは、その訳)
 function(_kzpocket_sdk_from_source triple local may_build out out_how)
 	set(${out} "" PARENT_SCOPE)
+	set(${out_how} "" PARENT_SCOPE)
 	set(src "")
 	set(rev "")
 	set(id "")
@@ -383,6 +416,11 @@ function(_kzpocket_sdk_from_source triple local may_build out out_how)
 	endif ()
 	if (NOT src)
 		_kzpocket_fetch_source("${cache}" src)
+	endif ()
+	_kzpocket_missing_std("${src}" "${triple}" "${rev}" "${id}" why)
+	if (why)
+		set(${out_how} "${why}" PARENT_SCOPE)
+		return()
 	endif ()
 	if (EXISTS "${dest}")
 		file(REMOVE_RECURSE "${dest}")   # 作りかけか、求めるものと違うもの
