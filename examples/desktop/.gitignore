@@ -1,0 +1,7 @@
+/build/
+/data/*.pkb
+/host/export/
+/ui/node_modules/
+/ui/dist/
+/ui/.pocket/
+/ui/bun.lock

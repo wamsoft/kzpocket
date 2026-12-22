@@ -1,0 +1,18 @@
+{
+  "name": "kzpocket-desktop-example",
+  "version": "0.1.0",
+  "builtin-baseline": "d015e31e90838a4c9dfa3eed45979bc70d9357fc",
+  "dependencies": [
+    { "name": "freetype", "default-features": false, "features": ["png", "zlib"] },
+    "harfbuzz",
+    "nlohmann-json",
+    {
+      "name": "sdl3",
+      "default-features": false,
+      "features": [
+        { "name": "x11", "platform": "linux" },
+        { "name": "wayland", "platform": "linux" }
+      ]
+    }
+  ]
+}
