@@ -18,6 +18,9 @@ if (NOT KZPOCKET_POCKETJS_REV)
 	set(KZPOCKET_POCKETJS_REV "${_kzp_default_rev}")
 endif ()
 
+# 作った後の加工 (_kzpocket_rename_symbols) の版。変えたら上げる。置き場の名前に入り、sdk-manifest.json にも書く
+set(_kzp_post 1)
+
 # SDK の中身が揃っているか
 function(_kzpocket_sdk_ok dir out)
 	set(${out} FALSE PARENT_SCOPE)
@@ -166,7 +169,7 @@ endfunction()
 # 置き場の中での SDK の場所: <PocketJS の版>/<環境>-<作り方の hash>
 function(_kzpocket_cache_path cache id triple out)
 	_kzpocket_target("${triple}" name sha)
-	string(SHA256 h "1|${sha}|${KZPOCKET_SDK_TOOLCHAIN}|${KZPOCKET_SDK_CARGO_ARGS}|${KZPOCKET_SDK_RUSTFLAGS}|${KZPOCKET_SDK_ENV}")
+	string(SHA256 h "1|${_kzp_post}|${sha}|${KZPOCKET_SDK_TOOLCHAIN}|${KZPOCKET_SDK_CARGO_ARGS}|${KZPOCKET_SDK_RUSTFLAGS}|${KZPOCKET_SDK_ENV}")
 	string(SUBSTRING "${h}" 0 10 h)
 	set(${out} "${cache}/${id}/${name}-${h}" PARENT_SCOPE)
 endfunction()
@@ -212,8 +215,63 @@ function(_kzpocket_fetch_source cache out)
 	set(${out} "${src}" PARENT_SCOPE)
 endfunction()
 
-# src のソースから dest に SDK を作る。作れなければエラーで止める
-function(_kzpocket_build_sdk src triple dest)
+# SDK の中の Rust の名前を、SDK だけのものに変える。別の Rust の静的ライブラリ (std 入り) と同じ exe にリンクできるように。
+#   rust_eh_personality          → pocket_rust_eh_personality。no_std の SDK は自分で定義しているので、二重定義になる
+#   Rust の名前 (_R... と _ZN...) → 後ろに .pocket。Rust の版が同じだと core / alloc の関数まで同じ名前になり、
+#                                  二重定義になるか、片方で確保したものをもう片方で解放してしまう
+# C の名前 (pocket_*) は変えない。頭に _ が 1 つ多いのは Mach-O と 32bit の COFF。ELF の DW.ref.* は同じ名前どうしが
+# 1 つにまとめられるので、残すと相手の例外処理が SDK の方を指しうる。objcopy は SDK を作った Rust に付いているものを使う
+function(_kzpocket_rename_symbols dir)
+	file(GLOB lib "${dir}/lib/*/pocket_runtime.lib" "${dir}/lib/*/libpocket_runtime.a")
+	file(STRINGS "${lib}" before REGEX "rust_eh_personality" LIMIT_COUNT 1)
+	if (before)
+		_kzpocket_manifest("${dir}" toolchain build toolchain)
+		set(env ${KZPOCKET_SDK_ENV})
+		if (toolchain AND NOT toolchain STREQUAL "none")
+			list(APPEND env "RUSTUP_TOOLCHAIN=${toolchain}")
+		endif ()
+		get_filename_component(bin "${KZPOCKET_CARGO}" DIRECTORY)
+		find_program(KZPOCKET_RUSTC rustc HINTS "${bin}")
+		execute_process(COMMAND "${CMAKE_COMMAND}" -E env ${env} "${KZPOCKET_RUSTC}" --print sysroot
+			OUTPUT_VARIABLE sysroot OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_VARIABLE log)
+		file(TO_CMAKE_PATH "${sysroot}" sysroot)
+		file(GLOB objcopy "${sysroot}/lib/rustlib/*/bin/rust-objcopy*")
+		if (NOT sysroot OR NOT objcopy)
+			message(FATAL_ERROR "kzpocket: rust-objcopy not found in the Rust toolchain (${sysroot})\n${log}")
+		endif ()
+		list(GET objcopy 0 objcopy)
+		set(args "")
+		foreach (prefix "" "_" "DW.ref.")
+			list(APPEND args --redefine-sym "${prefix}rust_eh_personality=${prefix}pocket_rust_eh_personality")
+		endforeach ()
+		# ELF では名前がセクション名 (.text._RNv...) の後ろの部分として入っていることがある
+		file(STRINGS "${lib}" names REGEX "^(__imp_|\\.[0-9a-z_.]*\\.)?_+(R|ZN)[0-9A-Za-z_.$]+$")
+		list(TRANSFORM names REPLACE "^\\.[0-9a-z_.]*\\.(_+(R|ZN))" "\\1")
+		list(REMOVE_DUPLICATES names)
+		list(TRANSFORM names REPLACE "^(.+)$" "\\1 \\1.pocket")
+		list(JOIN names "\n" names)
+		file(WRITE "${dir}/redefine.txt" "${names}\n")
+		list(APPEND args "--redefine-syms=${dir}/redefine.txt")
+		execute_process(COMMAND "${objcopy}" ${args} "${lib}" RESULT_VARIABLE r OUTPUT_VARIABLE log ERROR_VARIABLE log)
+		file(REMOVE "${dir}/redefine.txt")
+		file(STRINGS "${lib}" after REGEX "pocket_rust_eh_personality" LIMIT_COUNT 1)
+		if (NOT r EQUAL 0 OR NOT after)
+			message(FATAL_ERROR "kzpocket: cannot rename the Rust symbols in ${lib} (${r})\n${log}")
+		endif ()
+	endif ()
+	file(READ "${dir}/sdk-manifest.json" json)
+	file(RELATIVE_PATH name "${dir}" "${lib}")
+	file(SHA256 "${lib}" sha)
+	file(SIZE "${lib}" size)
+	string(JSON json SET "${json}" files "${name}" "{\"sha256\": \"${sha}\", \"bytes\": ${size}}")
+	string(JSON json SET "${json}" kzpocketPost "${_kzp_post}")
+	file(WRITE "${dir}/sdk-manifest.json" "${json}\n")
+endfunction()
+
+# src のソースから out に SDK を作る。作れなければエラーで止める
+function(_kzpocket_build_sdk src triple out)
+	set(dest "${out}.tmp")   # 加工まで済んでから置く
+	file(REMOVE_RECURSE "${dest}")
 	if (NOT EXISTS "${src}/node_modules")
 		message(STATUS "kzpocket: bun install (PocketJS)")
 		execute_process(COMMAND "${KZPOCKET_BUN}" install --frozen-lockfile WORKING_DIRECTORY "${src}" RESULT_VARIABLE r)
@@ -253,6 +311,8 @@ function(_kzpocket_build_sdk src triple dest)
 		endif ()
 		message(FATAL_ERROR "kzpocket: PocketJS SDK build failed (${r})\n${log}${hint}")
 	endif ()
+	_kzpocket_rename_symbols("${dest}")
+	file(RENAME "${dest}" "${out}")
 endfunction()
 
 # ソースから SDK を用意する。置き場に同じものがあればそれを使い、無ければ作って残す。
@@ -283,7 +343,8 @@ function(_kzpocket_sdk_from_source triple local may_build out out_how)
 	if (ok)
 		_kzpocket_sdk_problem("${local}" "${triple}" "${rev}" why)
 		_kzpocket_manifest("${local}" dirty source dirty)
-		if (NOT why AND NOT id MATCHES "dirty" AND NOT dirty AND NOT KZPOCKET_SDK_CARGO_ARGS
+		_kzpocket_manifest("${local}" post kzpocketPost)
+		if (NOT why AND post STREQUAL _kzp_post AND NOT id MATCHES "dirty" AND NOT dirty AND NOT KZPOCKET_SDK_CARGO_ARGS
 				AND NOT KZPOCKET_SDK_RUSTFLAGS AND NOT KZPOCKET_SDK_ENV)
 			set(${out} "${local}" PARENT_SCOPE)
 			set(${out_how} "built earlier in this build folder" PARENT_SCOPE)
