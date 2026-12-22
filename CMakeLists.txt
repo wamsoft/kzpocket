@@ -61,11 +61,7 @@ file(GLOB _POCKET_LIB "${KZPOCKET_SDK_RESOLVED}/lib/*/pocket_runtime.lib" "${KZP
 if (NOT _POCKET_LIB)
 	message(FATAL_ERROR "kzpocket: PocketJS SDK not found in ${KZPOCKET_SDK_RESOLVED}")
 endif ()
-set(_POCKET_GUEST ${KZPOCKET_SDK_RESOLVED}/src/guest-quickjs/guest.c)
-if (MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
-	set(_POCKET_GUEST src/GuestMsvcX86.c)   # 中で guest.c を読む
-endif ()
-add_library(kzpocket_guest STATIC ${_POCKET_GUEST})
+add_library(kzpocket_guest STATIC src/GuestEntry.c)   # 中で SDK の guest.c を読む
 target_include_directories(kzpocket_guest PUBLIC
 	${KZPOCKET_SDK_RESOLVED}/include ${KZPOCKET_SDK_RESOLVED}/include/pocket ${KZPOCKET_SDK_RESOLVED}/src/guest-quickjs)
 set_property(TARGET kzpocket_guest PROPERTY C_STANDARD 11)
@@ -167,6 +163,10 @@ if (KZPOCKET_BUILD_SDL AND TARGET kzpocket_glyphware)
 			src/sdl/FontInstaller.cpp src/sdl/LineEdit.cpp src/sdl/TextFieldInput.cpp)
 		set_property(TARGET kzpocket_sdl PROPERTY POSITION_INDEPENDENT_CODE ON)
 		target_link_libraries(kzpocket_sdl PUBLIC kzpocket_glyphware SDL3::SDL3)
+		if (MSVC)
+			# 画面の入れ子が深いと JS がスタックを多く使う。Windows の既定は 1 MB なので、macOS / Linux と同じ 8 MB にする
+			target_link_options(kzpocket_sdl INTERFACE /STACK:8388608)
+		endif ()
 		option(KZPOCKET_BUILD_TESTS "Build kzpocket's tests" OFF)
 		if (KZPOCKET_BUILD_TESTS)
 			enable_testing()

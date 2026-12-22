@@ -44,8 +44,14 @@ static inline void BlendPixel(uint8_t *d, uint32_t r, uint32_t g, uint32_t b, ui
 	d[3] = (uint8_t)(a + (d[3] * ia + 127) / 255);
 }
 
-[[noreturn]] static void Fail(const char *what, int32_t status) {
-	throw std::runtime_error(std::string("PocketView: ") + what + " failed status=" + std::to_string(status));
+[[noreturn]] static void Fail(const char *what, int32_t status, const std::string &why = {}) {
+	throw std::runtime_error(std::string("PocketView: ") + what + " failed status=" + std::to_string(status) + why);
+}
+
+// JS の例外の文 (": RangeError: …")。JS の失敗でなければ空
+static std::string GuestError(const pocket_guest_quickjs *guest) {
+	const char *e = guest ? pocket_guest_quickjs_error(guest) : nullptr;
+	return e && *e ? std::string(": ") + e : std::string();
 }
 
 // ---------------------------------------------------------------------------
@@ -329,7 +335,7 @@ bool PocketView::Tick() {
 	if (!runtime) return false;
 	int32_t status = pocket_runtime_tick(runtime);
 	if (status != POCKET_STATUS_OK) {
-		Log(1, ("kzpocket: tick failed status=" + std::to_string(status)).c_str());
+		Log(1, ("kzpocket: tick failed status=" + std::to_string(status) + GuestError(guest)).c_str());
 		return false;
 	}
 	return true;
@@ -442,7 +448,7 @@ void PocketView::Boot() {
 	static const pocket_input_source_v1 input = { sizeof(pocket_input_source_v1), &Callbacks::InputClasses, &Callbacks::InputPoll };
 	if ((s = pocket_runtime_add_input_source(runtime, &input, this)) != POCKET_STATUS_OK) Fail("add_input_source", s);
 
-	if ((s = pocket_runtime_boot(runtime)) != POCKET_STATUS_OK) Fail("boot", s);
+	if ((s = pocket_runtime_boot(runtime)) != POCKET_STATUS_OK) Fail("boot", s, GuestError(guest));
 }
 
 } // namespace kzpocket

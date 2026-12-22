@@ -1,6 +1,6 @@
 // 見本の画面。状態は C++ から {"type":"state","value":State} で丸ごと届き、操作は Command を 1 行ずつ返す。
 // クラス名はコンパイル時に文字列リテラルから拾われる。つなげて作らず、全体をリテラルで書いて三項演算子で切り替える
-import { createEffect, createSignal, For, onCleanup } from "solid-js";
+import { createEffect, createSignal, Index, onCleanup } from "solid-js";
 import { mount } from "@pocketjs/framework/solid";
 import { Text, View } from "@pocketjs/framework/solid/components";
 import { connectOverlay } from "@pocketjs/framework/overlay-host";
@@ -56,17 +56,18 @@ function List(props: { s: () => State; send: (c: Command) => void }) {
   return (
     <View class="flex-1 min-h-0 flex-col overflow-hidden">
       <View class="flex-col" style={{ marginT: -scroll() }}>
-        <For each={s().items}>
+        {/* 状態から作る一覧は For ではなく Index にする (手引きの 5 章「一覧」) */}
+        <Index each={s().items}>
           {(name, i) => (
             <View class="h-[28] shrink-0 flex-row items-center px-3 gap-2 hover:bg-slate-200">
-              <View class="flex-1 min-w-0 overflow-hidden"><Text class="text-sm text-slate-900">{name}</Text></View>
+              <View class="flex-1 min-w-0 overflow-hidden"><Text class="text-sm text-slate-900">{name()}</Text></View>
               <View class="w-[22] h-[22] rounded items-center justify-center hover:bg-red-200" focusable
-                    onPress={() => props.send({ type: "remove", index: i() })}>
+                    onPress={() => props.send({ type: "remove", index: i })}>
                 <Text class="text-sm text-slate-600">×</Text>
               </View>
             </View>
           )}
-        </For>
+        </Index>
       </View>
     </View>
   );
