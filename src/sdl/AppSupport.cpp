@@ -1,5 +1,7 @@
 #include <kzpocket/sdl/AppSupport.h>
 
+#include "Utf8Path.h"
+
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
@@ -19,22 +21,6 @@
 namespace fs = std::filesystem;
 
 namespace kzpocket::sdl {
-namespace {
-
-std::string utf8(const fs::path &p) {
-	const auto s = p.u8string();
-	return std::string(s.begin(), s.end());
-}
-
-fs::path pathOf(const std::string &s) {
-#if defined(__cpp_char8_t)
-	return fs::path(std::u8string(s.begin(), s.end()));
-#else
-	return fs::u8path(s);
-#endif
-}
-
-} // namespace
 
 std::string findAppRoot(const std::string &marker, int maxUp) {
 	const char *base = SDL_GetBasePath();
