@@ -133,8 +133,11 @@ Rust のターゲットが入っていなければ `rustup target add --toolchai
   `--localize-symbols` で閉じ込める。閉じ込めないと実行ファイル全体がそちらを使い、wchar_t が 2 byte の機種では
   `wcslen` が狂う
 - 32 bit の MSVC はスタックを 4 byte 境界にしか揃えないが、Rust 側は 8 byte 境界に無い構造体を断る。ゲストは
-  `src/GuestMsvcX86.c` を通して揃えた写しを渡す。`int64_t` や `double` を持つ PocketJS の構造体をローカル変数で
+  `src/GuestEntry.c` を通して揃えた写しを渡す。`int64_t` や `double` を持つ PocketJS の構造体をローカル変数で
   渡すときは `alignas(8)` を付ける
+- JS のスタックの上限は、`PocketView` を作ったスレッドのスタックの残りに合わせる (最大 8 MB。Windows・Linux・Android・macOS。
+  ほかの環境は QuickJS の既定の 1 MB)。Windows の主スレッドは既定で 1 MB なので、深い画面を作るなら実行ファイルに
+  `/STACK:8388608` を付ける (`kzpocket_sdl` をリンクすれば付く)
 
 ### kzpocket_sdl
 
