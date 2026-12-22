@@ -97,7 +97,8 @@ while (view.Receive(line)) { /* UI から届いた JSON */ }
 | `PREBUILT` | 必ず作成済みを取る。取れないか SHA-256 が合わなければ止める |
 
 作成済みの一覧は `cmake/pocket_sdk_prebuilt.json` (場所は `KZPOCKET_SDK_PREBUILT_LIST` で変えられる)。
-**まだ公開していないので一覧は空で、今の `PREBUILT` は必ず止まる。**
+Windows (x64・x86・ARM64)、Linux (x64。glibc 2.31 で確認)、macOS (Apple シリコン・Intel) の分がある。
+取るときに bun・Rust・PocketJS のツリーは要らない。
 
 configure の最後の `kzpocket: PocketJS SDK:` の行に、使った SDK の場所・用意のしかた・PocketJS の版・環境・Rust の版が出る。
 
