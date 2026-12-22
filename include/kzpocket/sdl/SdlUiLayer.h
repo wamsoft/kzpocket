@@ -37,7 +37,7 @@ public:
 	/// ホイール (ポイント。y が正で内容の終わり側へ)
 	void AddScroll(float dx, float dy);
 
-	/// 1 フレーム進める (1/60 秒)。描き直しが要れば true
+	/// 1 フレーム進める (1/60 秒)。失敗したら false (状態はログへ)。描き直しが要るかは返さない
 	bool Tick();
 	/// 今の描画先へ scale 倍 (窓の画素密度) で描く
 	void Draw(float scale);

@@ -3,6 +3,8 @@
 [PocketJS](https://github.com/pocket-nexus/pocketjs) (TSX/Solid + Tailwind 風クラスで書いた UI を QuickJS + Rust コアで
 動かす UI ランタイム) を、**エンジンに依らず**組み込むための共通部。吉里吉里Z (krkrpocket プラグイン) と、ほかの SDL_GPU 系エンジンで共用する。
 
+**デスクトップアプリを作るとき**は [docs/アプリの作り方.md](docs/アプリの作り方.md) (手引き) と [examples/desktop](examples/desktop) (そのまま動く見本) から始める。
+
 **状態: 研究用。** PocketJS は ABI がまだ固まっておらず、文字計測の口 (`pocket_runtime_set_text_provider`) を足した fork が要る。
 
 ## 何をするか / エンジンが何をするか
@@ -62,6 +64,7 @@ while (view.Receive(line)) { /* UI から届いた JSON */ }
 | `include/kzpocket/GlyphwareTextSource.h` / `src/GlyphwareTextSource.cpp` | glyphware でそのまま組む `ShapedTextSource` (別ターゲット `kzpocket_glyphware`) |
 | `include/kzpocket/PocketGpu.h` / `src/PocketGpu.cpp` | GPU 版の描画部 (kzgpu の関数表だけを使う) |
 | `include/kzpocket/sdl/` / `src/sdl/` | SDL3 で作るデスクトップアプリの土台 (別ターゲット `kzpocket_sdl`)。下の表 |
+| `docs/アプリの作り方.md` / `examples/desktop/` | `kzpocket_sdl` でアプリを作る手引きと、その見本 (kzpocket のビルドには入らない) |
 | `include/kzpocket/Utf.h` | UTF-8 / UTF-16 の変換 |
 | `include/kzpocket/pocket_text_provider.h` | PocketJS アーカイブに足した `pocket_runtime_set_text_provider` の宣言 |
 | `src/HostHooks.cpp` | PocketJS のホストフック |
