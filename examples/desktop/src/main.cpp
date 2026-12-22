@@ -52,7 +52,7 @@ public:
 
     int run() {
         const std::string root = ks::findAppRoot("data/kzhello.pkb");
-        if (root.empty()) throw std::runtime_error("data/kzhello.pkb not found (run tools/build_ui.sh)");
+        if (root.empty()) throw std::runtime_error("data/kzhello.pkb not found (run kzpocket's tools/build_ui.sh)");
         const bool snapshot = !opt_.snapshot.empty();
         if (snapshot) {
             aw_ = ks::createSnapshotTarget(opt_.width, opt_.height);

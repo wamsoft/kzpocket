@@ -1,0 +1,131 @@
+# PocketJS の C SDK を用意する (kzpocket の CMakeLists.txt から読む)
+#
+# 探す順:
+#   1. KZPOCKET_SDK_DIR が指す作成済みの SDK
+#   2. ビルドフォルダに前回作った SDK (${CMAKE_BINARY_DIR}/pocket-sdk)
+#   3. KZPOCKET_AUTO_SDK が ON なら、PocketJS のソースから `bun tools/pocket.ts sdk build` で作る。
+#      ソースは POCKETJS_DIR、無ければ GitHub の wamsoft/pocketjs の KZPOCKET_POCKETJS_REV。bun と cargo (Rust) が要る
+#
+# 結果: KZPOCKET_SDK_RESOLVED (親からも見えるようにキャッシュに入れる。使用許諾を集めるスクリプトなどが使う)
+
+option(KZPOCKET_AUTO_SDK "Build the PocketJS C SDK (needs bun and cargo) when none is found" ON)
+set(POCKETJS_DIR "${CMAKE_CURRENT_LIST_DIR}/../../pocketjs" CACHE PATH "PocketJS source (fetched from GitHub if missing)")
+# kzpocket と一緒に確かめた版。親が先に set しておけばそちらを使う (空なら既定)
+set(_kzp_default_rev "2b0c29d6f3481d48b8a2f010b870041d00f2b54c")   # krkrz-text-provider
+if (NOT KZPOCKET_POCKETJS_REV)
+	set(KZPOCKET_POCKETJS_REV "${_kzp_default_rev}")
+endif ()
+
+# SDK を作れる環境の triple。家庭用ゲーム機などの知らない環境では空 (作成済みの SDK を渡してもらう)
+function(_kzpocket_triple out)
+	set(t "")
+	if (ANDROID)
+		if (ANDROID_ABI STREQUAL "arm64-v8a")
+			set(t "aarch64-linux-android")
+		elseif (ANDROID_ABI STREQUAL "x86_64")
+			set(t "x86_64-linux-android")
+		endif ()
+	elseif (CMAKE_SYSTEM_NAME STREQUAL "Windows")
+		if (MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND NOT CMAKE_CXX_COMPILER_ARCHITECTURE_ID MATCHES "ARM")
+			set(t "x86_64-pc-windows-msvc")
+		endif ()
+	elseif (CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+		if (CMAKE_OSX_ARCHITECTURES MATCHES "x86_64" OR
+				(NOT CMAKE_OSX_ARCHITECTURES AND CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "x86_64"))
+			set(t "x86_64-apple-darwin")
+		else ()
+			set(t "aarch64-apple-darwin")
+		endif ()
+	elseif (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+		if (CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")
+			set(t "aarch64-unknown-linux-gnu")
+		elseif (CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
+			set(t "x86_64-unknown-linux-gnu")
+		endif ()
+	endif ()
+	set(${out} "${t}" PARENT_SCOPE)
+endfunction()
+
+function(_kzpocket_sdk_ok dir out)
+	set(${out} FALSE PARENT_SCOPE)
+	if (dir)
+		file(GLOB lib "${dir}/lib/*/pocket_runtime.lib" "${dir}/lib/*/libpocket_runtime.a")
+		if (lib AND EXISTS "${dir}/src/guest-quickjs/guest.c")
+			set(${out} TRUE PARENT_SCOPE)
+		endif ()
+	endif ()
+endfunction()
+
+# dest に SDK を作る。作れなければエラーで止める
+function(_kzpocket_build_sdk dest)
+	_kzpocket_triple(triple)
+	if (NOT triple)
+		message(FATAL_ERROR "kzpocket: PocketJS SDK not found and cannot be built for this platform; pass -DKZPOCKET_SDK_DIR=<sdk>")
+	endif ()
+	find_program(KZPOCKET_BUN bun HINTS "$ENV{HOME}/.bun/bin" "$ENV{USERPROFILE}/.bun/bin")
+	find_program(KZPOCKET_CARGO cargo HINTS "$ENV{HOME}/.cargo/bin" "$ENV{USERPROFILE}/.cargo/bin")
+	if (NOT KZPOCKET_BUN OR NOT KZPOCKET_CARGO)
+		message(FATAL_ERROR "kzpocket: PocketJS SDK not found; bun and cargo (Rust) are needed to build it "
+			"(or pass -DKZPOCKET_SDK_DIR=<sdk>)")
+	endif ()
+	if (EXISTS "${POCKETJS_DIR}/tools/pocket.ts")
+		set(src "${POCKETJS_DIR}")
+	else ()
+		message(STATUS "kzpocket: PocketJS not found at ${POCKETJS_DIR}, fetching wamsoft/pocketjs@${KZPOCKET_POCKETJS_REV}")
+		include(FetchContent)
+		# コミットの hash は浅い clone で取れないので、枝やタグのときだけ浅くする
+		set(shallow TRUE)
+		if (KZPOCKET_POCKETJS_REV MATCHES "^[0-9a-f]+$")
+			set(shallow FALSE)
+		endif ()
+		FetchContent_Declare(pocketjs
+			GIT_REPOSITORY https://github.com/wamsoft/pocketjs.git
+			GIT_TAG ${KZPOCKET_POCKETJS_REV}
+			GIT_SHALLOW ${shallow}
+			SOURCE_SUBDIR _no_cmake_)   # 取るだけ (add_subdirectory しない)
+		FetchContent_MakeAvailable(pocketjs)
+		set(src "${pocketjs_SOURCE_DIR}")
+	endif ()
+	if (NOT EXISTS "${src}/node_modules")
+		message(STATUS "kzpocket: bun install (PocketJS)")
+		execute_process(COMMAND "${KZPOCKET_BUN}" install --frozen-lockfile WORKING_DIRECTORY "${src}" RESULT_VARIABLE r)
+		if (NOT r EQUAL 0)
+			execute_process(COMMAND "${KZPOCKET_BUN}" install WORKING_DIRECTORY "${src}" RESULT_VARIABLE r)
+		endif ()
+	endif ()
+	message(STATUS "kzpocket: building the PocketJS SDK (${triple}) from ${src} (the first time takes a few minutes)")
+	# macOS: cargo と cc クレートは MACOSX_DEPLOYMENT_TARGET を見る。渡さないと C の部分がビルドした Mac の版向けになる
+	set(env "")
+	if (APPLE AND CMAKE_OSX_DEPLOYMENT_TARGET)
+		set(env "${CMAKE_COMMAND}" -E env "MACOSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}")
+	endif ()
+	execute_process(
+		COMMAND ${env} "${KZPOCKET_BUN}" tools/pocket.ts sdk build --triple ${triple} --out "${dest}"
+		WORKING_DIRECTORY "${src}"
+		RESULT_VARIABLE r OUTPUT_VARIABLE log ERROR_VARIABLE log)
+	_kzpocket_sdk_ok("${dest}" ok)
+	if (NOT r EQUAL 0 OR NOT ok)
+		file(REMOVE_RECURSE "${dest}")   # 作りかけを次の configure で拾わないように
+		message(FATAL_ERROR "kzpocket: PocketJS SDK build failed (${r})\n${log}")
+	endif ()
+endfunction()
+
+set(_kzp_sdk "")
+_kzpocket_sdk_ok("${KZPOCKET_SDK_DIR}" _kzp_ok)
+if (_kzp_ok)
+	set(_kzp_sdk "${KZPOCKET_SDK_DIR}")
+else ()
+	if (KZPOCKET_SDK_DIR AND NOT KZPOCKET_SDK_DIR STREQUAL _KZP_SDK_DEFAULT)
+		message(WARNING "kzpocket: no PocketJS SDK in KZPOCKET_SDK_DIR (${KZPOCKET_SDK_DIR})")
+	endif ()
+	_kzpocket_sdk_ok("${CMAKE_BINARY_DIR}/pocket-sdk" _kzp_ok)
+	if (NOT _kzp_ok)
+		if (NOT KZPOCKET_AUTO_SDK)
+			message(FATAL_ERROR "kzpocket: PocketJS SDK not found (KZPOCKET_SDK_DIR: ${KZPOCKET_SDK_DIR})")
+		endif ()
+		_kzpocket_build_sdk("${CMAKE_BINARY_DIR}/pocket-sdk")
+	endif ()
+	set(_kzp_sdk "${CMAKE_BINARY_DIR}/pocket-sdk")
+endif ()
+set(KZPOCKET_SDK_RESOLVED "${_kzp_sdk}" CACHE INTERNAL "PocketJS C SDK used by kzpocket")
+message(STATUS "kzpocket: PocketJS SDK: ${KZPOCKET_SDK_RESOLVED}")
