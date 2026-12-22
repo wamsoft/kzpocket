@@ -1,0 +1,8 @@
+{
+  "name": "@kzpocket/ui",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./text-field": "./text-field.tsx"
+  }
+}

@@ -21,15 +21,22 @@ ui="$app/ui"
 
 cd "$ui"
 bun install --silent
-# @pocketjs/framework は checkout をそのまま使う (npm の版は文字計測の口を持たない)
-fw="$ui/node_modules/@pocketjs/framework"
-if [ ! -e "$fw" ]; then
-    mkdir -p "$(dirname "$fw")"
+# $1 を $2 のフォルダへのリンクにする (あれば触らない)
+link() {
+    dst=$1
+    [ -e "$dst" ] && return
+    mkdir -p "$(dirname "$dst")"
     case "$(uname -s)" in
-        MINGW*|MSYS*|CYGWIN*) cmd //c mklink //J "$(cygpath -w "$fw")" "$(cygpath -w "$pocketjs")" > /dev/null ;;
-        *) ln -s "$pocketjs" "$fw" ;;
+        MINGW*|MSYS*|CYGWIN*) cmd //c mklink //J "$(cygpath -w "$dst")" "$(cygpath -w "$2")" > /dev/null ;;
+        *) ln -s "$2" "$dst" ;;
     esac
-fi
+}
+# checkout をそのまま使う (npm の版は文字計測の口を持たない)
+link "$ui/node_modules/@pocketjs/framework" "$pocketjs"
+# 共通の部品。import { TextField } from "@kzpocket/ui/text-field"
+link "$ui/node_modules/@kzpocket/ui" "$kzpocket/ui"
+# 部品の型の検査で solid-js が見つかるように (リンクの先の場所から探されるため)
+link "$kzpocket/ui/node_modules/solid-js" "$pocketjs/node_modules/solid-js"
 bun "$pocketjs/tools/pocket.ts" host export --config pocket.host.config.ts --out "$app/host/export"
 # 前の出力 (名前を変える前のものなど) を拾わないように消してから作る
 rm -f "$ui"/dist/*.pkb

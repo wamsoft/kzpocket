@@ -1,30 +1,32 @@
 // 見本の画面。状態は C++ から {"type":"state","value":State} で丸ごと届き、操作は Command を 1 行ずつ返す。
 // クラス名はコンパイル時に文字列リテラルから拾われる。つなげて作らず、全体をリテラルで書いて三項演算子で切り替える
-import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, For, onCleanup } from "solid-js";
 import { mount } from "@pocketjs/framework/solid";
 import { Text, View } from "@pocketjs/framework/solid/components";
 import { connectOverlay } from "@pocketjs/framework/overlay-host";
 import { onScroll } from "@pocketjs/framework/input";
+import { type FieldCommand, type FieldState, TextField } from "@kzpocket/ui/text-field";   // kzpocket の ui/
 
 // C++ (src/main.cpp の stateJson / handleCommand) と形をそろえる
 type State = {
   width: number; height: number;               // 窓の大きさ (論理 px)
   top: number; bottom: number; left: number;   // 帯の高さと左の欄の幅。C++ と同じ値を使うために届けてもらう
   count: number;
-  input: string; preedit: string; focused: boolean;   // 文字の欄。文字は C++ が持つ
+  input: string;                               // 文字の欄の中身
+  field: FieldState;                           // 入力中の欄 (カーソル・選択など)
   items: string[];
   status: string;
 };
 type Command =
   | { type: "count"; delta: number }
   | { type: "open" }
-  | { type: "focus" }
   | { type: "add" }
-  | { type: "remove"; index: number };
+  | { type: "remove"; index: number }
+  | FieldCommand;
 
 const initial: State = {
   width: 960, height: 600, top: 44, bottom: 26, left: 300,
-  count: 0, input: "", preedit: "", focused: false, items: [], status: "",
+  count: 0, input: "", field: null, items: [], status: "",
 };
 const ROW_H = 28;
 const FORM_H = 52;   // 一覧の上の入力欄の高さ
@@ -34,24 +36,6 @@ function Button(props: { label: string; onPress: () => void }) {
     <View class="h-[28] px-3 shrink-0 rounded-md items-center justify-center bg-slate-700 hover:bg-slate-600 active:bg-sky-700"
           focusable onPress={props.onPress}>
       <Text class="text-sm text-white">{props.label}</Text>
-    </View>
-  );
-}
-
-/** 1 行の文字の欄。見た目だけを持つ (押したら focus を送り、文字は C++ から届く) */
-function TextField(props: { s: () => State; onPress: () => void }) {
-  const s = props.s;
-  return (
-    <View class={s().focused
-      ? "flex-1 min-w-0 h-[28] px-2 rounded-md border border-sky-500 bg-white flex-row items-center overflow-hidden"
-      : "flex-1 min-w-0 h-[28] px-2 rounded-md border border-slate-300 bg-white flex-row items-center overflow-hidden"}
-          focusable onPress={props.onPress}>
-      <Show when={s().input === "" && s().preedit === "" && !s().focused}>
-        <Text class="text-sm text-slate-400">項目の名前</Text>
-      </Show>
-      <Text class="text-sm text-slate-900">{s().input}</Text>
-      <Text class="text-sm text-sky-700 font-bold">{s().preedit}</Text>
-      <Show when={s().focused}><View class="w-[2] h-[16] bg-slate-900" /></Show>
     </View>
   );
 }
@@ -105,7 +89,7 @@ function App() {
       <View class="flex-1 min-h-0 flex-row">
         <View class="shrink-0 flex-col bg-slate-50 overflow-hidden" style={{ width: s().left }}>
           <View class="shrink-0 flex-row items-center gap-2 px-3" style={{ height: FORM_H }}>
-            <TextField s={s} onPress={() => send({ type: "focus" })} />
+            <TextField name="item" value={s().input} field={s().field} send={send} placeholder="項目の名前" />
             <Button label="足す" onPress={() => send({ type: "add" })} />
           </View>
           <List s={s} send={send} />

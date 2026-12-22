@@ -108,7 +108,8 @@ UI を PocketJS、本文の描画と窓を SDL3 で作るデスクトップア�
 
 | ヘッダー | 中身 |
 |---|---|
-| `kzpocket/sdl/SdlUiLayer.h` | `.pkb` を `SDL_Renderer` の上で動かす層。状態は `{"type":"state","value":…}` の 1 行で送り (同じなら送らない)、操作は JSON 1 行で受け取る。JSON の解釈はアプリが持つ |
+| `kzpocket/sdl/SdlUiLayer.h` | `.pkb` を `SDL_Renderer` の上で動かす層。状態は `{"type":"state","value":…}` の 1 行で送り (同じなら送らない)、操作は JSON 1 行で受け取る。JSON の解釈はアプリが持つ。`.pkb` はパスかバイト列で渡す |
+| `kzpocket/sdl/TextFieldInput.h` | 1 行の文字の欄の入力 (カーソル・選択・貼り付け・元に戻す・IME)。見た目は `ui/text-field.tsx`。編集だけの `LineEdit.h` は窓を使わない |
 | `kzpocket/sdl/SdlMesh2D.h` | kzgpu の 2D メッシュの関数表を `SDL_Renderer` で実装する (D3D11/12・Metal・Vulkan・OpenGL・ソフトウェアで動く。kzgpu 本体は要らない) |
 | `kzpocket/sdl/AppSupport.h` | データの根を実行ファイルの場所から探す・設定の場所 (`portable.txt` があれば隣の `settings/`)・OS の言語・Windows の親コンソールへの接続・http / https / mailto だけを開く URL・ネイティブのダイアログ (結果を SDL のイベントでメインスレッドへ戻す)・窓とレンダラー (主ディスプレイの倍率)・画面の無いところで描くメモリ上の描画面 |
 | `kzpocket/sdl/FontInstaller.h` | 同じフォントを使う複数のアプリが 1 組を共用する「共有フォントフォルダ」(Windows `%LOCALAPPDATA%\wamsoft\fonts` など) へ、一覧 (`tools/fonts.json`) のフォントを入れる。OS の curl で取り (https / file だけ)、受けながら SHA-256 を計算して一覧と合えば置く。進み具合・取り消し。探す側は jtypeset の `typeset/font/font_files.hpp` |
