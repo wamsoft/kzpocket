@@ -1,5 +1,30 @@
 {
   "revision": "2b0c29d6f3481d48b8a2f010b870041d00f2b54c",
-  "url": "https://github.com/wamsoft/kzpocket/releases/download/pocket-sdk-2b0c29d6f348",
-  "sdks": {}
+  "url": "https://github.com/wamsoft/kzpocket/releases/download/pocket-sdk-2b0c29d6f348-1",
+  "sdks": {
+    "aarch64-apple-darwin": {
+      "file": "pocket-sdk-2b0c29d6f348-1-aarch64-apple-darwin.tar.gz",
+      "sha256": "dd78193cce3bfe49d4985177f4c4b8e0b5e763a78e87fc794f3fdf5c1739f5b1"
+    },
+    "aarch64-pc-windows-msvc": {
+      "file": "pocket-sdk-2b0c29d6f348-1-aarch64-pc-windows-msvc.tar.gz",
+      "sha256": "0b7791dd30f85f452495a7b4f1120e1ad52aa2c3db360100010f02031e0c39cc"
+    },
+    "i686-pc-windows-msvc": {
+      "file": "pocket-sdk-2b0c29d6f348-1-i686-pc-windows-msvc.tar.gz",
+      "sha256": "3c54fa42a16599dbf5bd0de013b2b6b90d91506e9b3558b9f3c50a683abeaaa6"
+    },
+    "x86_64-apple-darwin": {
+      "file": "pocket-sdk-2b0c29d6f348-1-x86_64-apple-darwin.tar.gz",
+      "sha256": "0f59107ae203a86c24af848d3cb0aa21ae12a93aeb136e966f4a60a95985d069"
+    },
+    "x86_64-pc-windows-msvc": {
+      "file": "pocket-sdk-2b0c29d6f348-1-x86_64-pc-windows-msvc.tar.gz",
+      "sha256": "c5111469b709784ffec28a150b8ab96b2bbee81bc0027100580bb7aeaa68302d"
+    },
+    "x86_64-unknown-linux-gnu": {
+      "file": "pocket-sdk-2b0c29d6f348-1-x86_64-unknown-linux-gnu.tar.gz",
+      "sha256": "b61db5c585e94790e22cd61174f39f864223a9f00489feb93a68ae21f78d21c2"
+    }
+  }
 }
