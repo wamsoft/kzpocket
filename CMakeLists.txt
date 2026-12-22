@@ -114,6 +114,13 @@ if (WIN32)
 	# Rust (no_std) アーカイブが参照する Windows のシステムライブラリ
 	target_link_libraries(kzpocket_guest PUBLIC ntdll userenv ws2_32 bcrypt)
 endif ()
+if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+	# QuickJS とゲストがスレッドの関数を使う。glibc 2.33 までは libc と別のライブラリ
+	target_link_libraries(kzpocket_guest PUBLIC pthread)
+	if (TARGET kzpocket_quickjs)
+		target_link_libraries(kzpocket_quickjs PUBLIC pthread)
+	endif ()
+endif ()
 
 # --- 共通部
 add_library(kzpocket STATIC
