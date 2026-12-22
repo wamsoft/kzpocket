@@ -124,6 +124,10 @@ configure の最後の `kzpocket: PocketJS SDK:` の行に、使った SDK の�
 cmake -DKZPOCKET_SDK_TRIPLE=x86_64-pc-windows-msvc -P tools/build_sdk.cmake
 ```
 
+ソースから作るときは、最後に SDK の中の Rust の名前を SDK だけのもの (後ろに `.pocket`) に変える。別の Rust 製の
+静的ライブラリと同じ exe にリンクしても、`rust_eh_personality` や標準ライブラリの関数がぶつからない。`pocket_*` の C の名前は
+変えない。使うのは Rust に付いている `rust-objcopy`。`KZPOCKET_SDK_DIR` で渡した SDK には手を加えない。
+
 Rust のターゲットが入っていなければ `rustup target add --toolchain <版> <triple>` で足しておく。
 
 ### コンパイラごとの注意
