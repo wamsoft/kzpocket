@@ -59,8 +59,10 @@ public:
 
 	/// assets を dir へ入れる (作業スレッドで。dir は無ければ作る)
 	Result run(const std::vector<FontAsset> &assets, const std::string &dir, const ProgressFn &progress = {});
-	/// 取り消す (どのスレッドからでも。取得中の curl も止める)
+	/// 取り消す (どのスレッドからでも。取得中の curl も止める)。run() が始まる前でも効き、reset() するまで残る
 	void cancel();
+	/// 取り消しをなかったことにする。使い回すときに、作業スレッドを始める前に呼ぶ (run() の最中は不可)
+	void reset() { cancel_ = false; }
 
 	/// 使う curl (見つからなければ空)
 	static std::string curlPath();
