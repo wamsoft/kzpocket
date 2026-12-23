@@ -5,6 +5,7 @@ import { mount } from "@pocketjs/framework/solid";
 import { Text, View } from "@pocketjs/framework/solid/components";
 import { connectOverlay } from "@pocketjs/framework/overlay-host";
 import { onScroll } from "@pocketjs/framework/input";
+import { type PopupCommand, PopupList, type PopupState, Select } from "@kzpocket/ui/popup-list";
 import { type FieldCommand, type FieldState, TextField } from "@kzpocket/ui/text-field";   // kzpocket の ui/
 
 // C++ (src/main.cpp の stateJson / handleCommand) と形をそろえる
@@ -14,6 +15,8 @@ type State = {
   count: number;
   input: string;                               // 文字の欄の中身
   field: FieldState;                           // 入力中の欄 (カーソル・選択など)
+  colorName: string;                           // 選んでいる色の名前
+  popup: PopupState;                           // 重ねて出している一覧
   items: string[];
   status: string;
 };
@@ -22,11 +25,12 @@ type Command =
   | { type: "open" }
   | { type: "add" }
   | { type: "remove"; index: number }
+  | PopupCommand
   | FieldCommand;
 
 const initial: State = {
   width: 960, height: 600, top: 44, bottom: 26, left: 300,
-  count: 0, input: "", field: null, items: [], status: "",
+  count: 0, input: "", field: null, colorName: "", popup: null, items: [], status: "",
 };
 const ROW_H = 28;
 const FORM_H = 52;   // 一覧の上の入力欄の高さ
@@ -83,6 +87,7 @@ function App() {
       <View class="shrink-0 flex-row items-center gap-2 px-2 bg-slate-800" style={{ height: s().top }}>
         <Button label="開く…" onPress={() => send({ type: "open" })} />
         <View class="flex-1" />
+        <Select name="color" label={s().colorName} send={send} dark width={120} />
         <Button label="−" onPress={() => send({ type: "count", delta: -1 })} />
         <View class="w-[48] items-center justify-center"><Text class="text-sm text-white">{s().count}</Text></View>
         <Button label="＋" onPress={() => send({ type: "count", delta: 1 })} />
@@ -101,6 +106,7 @@ function App() {
       <View class="shrink-0 flex-row items-center px-3 bg-slate-200 overflow-hidden" style={{ height: s().bottom }}>
         <Text class="text-xs text-slate-700">{s().status}</Text>
       </View>
+      <PopupList popup={s().popup} width={s().width} height={s().height} send={send} dark />
     </View>
   );
 }
