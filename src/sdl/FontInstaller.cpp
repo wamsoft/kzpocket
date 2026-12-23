@@ -402,7 +402,6 @@ void FontInstaller::cancel() {
 FontInstaller::Result FontInstaller::run(const std::vector<FontAsset> &assets, const std::string &dir,
                                          const ProgressFn &progress) {
 	Result r;
-	cancel_ = false;
 	std::vector<const FontAsset *> todo;
 	uint64_t total = 0;
 	for (const FontAsset &a : assets) {
