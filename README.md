@@ -159,7 +159,7 @@ Actions の `sdk` (`.github/workflows/sdk.yml`。手動) が、環境ごとに�
 ### kzpocket_sdl
 
 UI を PocketJS、本文の描画と窓を SDL3 で作るデスクトップアプリ (Windows / macOS / Linux) で共通になる部品。
-エンジンに組み込む場合は使わない。
+エンジンに組み込む場合は使わない。部品ごとの例は [docs/部品の使い方.md](docs/部品の使い方.md)。
 
 | ヘッダー | 中身 |
 |---|---|
