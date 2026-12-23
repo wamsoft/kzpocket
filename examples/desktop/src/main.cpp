@@ -17,6 +17,7 @@
 #include <nlohmann/json.hpp>
 
 #include <kzpocket/sdl/AppSupport.h>
+#include <kzpocket/sdl/PopupList.h>
 #include <kzpocket/sdl/SdlUiLayer.h>
 #include <kzpocket/sdl/TextFieldInput.h>
 
@@ -30,6 +31,10 @@ namespace {
 constexpr float kTop = 44, kBottom = 26, kLeft = 300;   // UI の配置 (論理 px)。state で UI へ渡す
 constexpr Uint64 kActiveMs = 1000;                      // 入力のあと UI を毎フレーム動かす時間 (transition の分)
 enum { kDialogOpen = 1 };
+
+struct Color { const char *key, *name; Uint8 r, g, b; };
+constexpr Color kColors[] = {{"sky", "空色", 14, 165, 233}, {"red", "赤", 239, 68, 68}, {"orange", "だいだい", 249, 115, 22},
+                             {"green", "緑", 34, 197, 94}, {"purple", "紫", 168, 85, 247}, {"gray", "灰色", 100, 116, 139}};
 
 struct Options {
     std::string snapshot;             // 窓を出さずに 1 画面を BMP にする
@@ -74,6 +79,7 @@ public:
         ui_ = std::make_unique<ks::SdlUiLayer>(aw_.renderer, KZPOCKET_PROFILE(pocket_profile),
                                                root + "/data/kzhello.pkb", uiFonts());
         field_ = std::make_unique<ks::TextFieldInput>(aw_.window, [this](const std::string& s) { return ui_->TextWidth(s); });
+        popup_ = std::make_unique<ks::PopupList>([this](const std::string& s) { return ui_->TextWidth(s); });
         for (int i = 1; i <= 30; ++i) items_.push_back("項目 " + std::to_string(i));
         layout();
         return snapshot ? runSnapshot() : runWindow();
@@ -104,6 +110,7 @@ private:
     json stateJson() const {
         return {{"width", width_}, {"height", height_}, {"top", kTop}, {"bottom", kBottom}, {"left", kLeft},
                 {"count", count_}, {"input", input_}, {"field", json::parse(field_->StateJson(), nullptr, false)},
+                {"popup", json::parse(popup_->StateJson(), nullptr, false)}, {"colorName", color().name},
                 {"items", items_}, {"status", status_}};
     }
 
@@ -116,6 +123,8 @@ private:
             if (dialogs_) dialogs_->openFile(aw_.window, kDialogOpen, filters, 1);
         } else if (type == "field") {
             handleField(c);
+        } else if (type == "popup") {
+            handlePopup(c);
         } else if (type == "add") {
             addItem();
         } else if (type == "remove") {
@@ -150,6 +159,26 @@ private:
         else field_->SetBox(name, box);
     }
 
+    // ---- 重ねて出す一覧。欄が押されたら中身を渡して開き、選ばれたら自分の値にする
+    const Color& color() const {
+        for (const Color& c : kColors)
+            if (color_ == c.key) return c;
+        return kColors[0];
+    }
+    void handlePopup(const json& c) {
+        const std::string event = c.value("event", "");
+        if (event == "pick") return popupDone(popup_->Pick(c.value("index", -1)));
+        if (event != "open") return popup_->Close();
+        const std::vector<float> b = c.value("box", std::vector<float>{});
+        if (b.size() != 4) return;
+        std::vector<ks::PopupList::Item> items;   // 欄が増えたら name で中身を選ぶ
+        for (const Color& k : kColors) items.push_back({k.key, k.name});
+        popup_->Open(c.value("name", ""), std::move(items), color_, {b[0], b[1], b[2], b[3]}, {4, 4, width_ - 8, height_ - 8});
+    }
+    void popupDone(ks::PopupList::Result r) {
+        if (r == ks::PopupList::Result::Chosen && popup_->Name() == "color") color_ = popup_->Value();
+    }
+
     void addItem() {
         if (input_.empty()) return;
         items_.insert(items_.begin(), input_);
@@ -165,6 +194,7 @@ private:
             if (r.request == kDialogOpen && !r.paths.empty()) status_ = r.paths[0];
             return;
         }
+        if (const auto p = popup_->HandleEvent(e); p != ks::PopupList::Result::Ignored) return popupDone(p);
         switch (field_->HandleEvent(e)) {
         case ks::TextFieldInput::Result::Ignored: break;
         case ks::TextFieldInput::Result::Changed: input_ = field_->Text(); return;
@@ -205,7 +235,7 @@ private:
         for (int i = 0; i < count_; ++i) {
             const SDL_FRect box{(kLeft + 24 + static_cast<float>(i % 8) * 56) * scale_,
                                 (kTop + 24 + static_cast<float>(i / 8) * 56) * scale_, 44 * scale_, 44 * scale_};
-            SDL_SetRenderDrawColor(r, 14, 165, 233, 255);
+            SDL_SetRenderDrawColor(r, color().r, color().g, color().b, 255);
             SDL_RenderFillRect(r, &box);
         }
         ui_->Draw(scale_);
@@ -310,12 +340,13 @@ private:
     std::unique_ptr<ks::SdlUiLayer> ui_;
     std::unique_ptr<ks::NativeDialogs> dialogs_;
     std::unique_ptr<ks::TextFieldInput> field_;
+    std::unique_ptr<ks::PopupList> popup_;
     float scale_ = 1, winPerPt_ = 1, width_ = 0, height_ = 0;
     float mouseX_ = -1, mouseY_ = -1;
     bool mouseDown_ = false, quit_ = false;
 
     int count_ = 3;
-    std::string input_, status_ = "準備ができました";
+    std::string color_ = "sky", input_, status_ = "準備ができました";
     std::vector<std::string> items_;
 };
 

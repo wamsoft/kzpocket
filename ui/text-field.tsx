@@ -3,8 +3,9 @@
 import { Show } from "solid-js";
 import { Text, View } from "@pocketjs/framework/solid/components";
 import { onFrame } from "@pocketjs/framework/solid/lifecycle";
-import { hitNode, nodeLayout, pointer } from "@pocketjs/framework/input";
+import { hitNode, pointer } from "@pocketjs/framework/input";
 import type { NodeMirror } from "@pocketjs/framework/native-tree";
+import { type WindowBox, windowBox } from "./window-box";
 
 /** 入力中の欄 (TextFieldInput::StateJson)。無ければ null */
 export type FieldState = {
@@ -19,21 +20,8 @@ export type FieldState = {
 /** C++ へ送る命令。x は box の左端から */
 export type FieldCommand = {
   type: "field"; event: "press" | "drag" | "box"; name: string;
-  x: number; box: [number, number, number, number];
+  x: number; box: WindowBox;
 };
-
-/** 窓の中での場所 (translate は含まない) */
-function windowBox(node: NodeMirror): [number, number, number, number] {
-  let x = 0, y = 0, w = 0, h = 0;
-  for (let n: NodeMirror | null = node; n; n = n.parent) {
-    const r = nodeLayout(n);
-    if (!r) continue;
-    if (n === node) { w = r.w; h = r.h; }
-    x += r.x;
-    y += r.y;
-  }
-  return [x, y, w, h];
-}
 
 export function TextField(props: {
   name: string;
@@ -46,7 +34,7 @@ export function TextField(props: {
   let frame: NodeMirror | undefined, inner: NodeMirror | undefined;
   let wasDown = false, dragging = false, lastX = 0, sent = "";
   const active = () => (props.field && props.field.name === props.name ? props.field : null);
-  const report = (event: FieldCommand["event"], x: number, box: [number, number, number, number]) => {
+  const report = (event: FieldCommand["event"], x: number, box: WindowBox) => {
     sent = box.join();
     props.send({ type: "field", event, name: props.name, x: x - box[0], box });
   };

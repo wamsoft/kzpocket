@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./popup-list": "./popup-list.tsx",
     "./text-field": "./text-field.tsx"
   }
 }
