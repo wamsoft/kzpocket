@@ -3,10 +3,13 @@
 
 #include <SDL3/SDL.h>
 
+#include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <iostream>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace kzpocket::sdl;
@@ -30,6 +33,14 @@ static int child(const std::string &mode, const char *arg) {
 		std::cout << std::flush;
 		return 0;
 	}
+	if (mode == "slow") {              // 少し考えてから、パイプに入りきらない返事をする
+		std::string s;
+		while (std::getline(std::cin, s)) {
+			SDL_Delay(100);
+			std::cout << std::string(256 * 1024, 'x') << s << std::endl;
+		}
+		return 0;
+	}
 	SDL_Delay(1500);                   // stay: 標準入力が閉じても終わらない
 	return 0;
 }
@@ -45,6 +56,13 @@ template <class F> static bool until(LineProcess &p, F done, int ms = 10000) {
 int main(int argc, char **argv) {
 	if (argc > 2 && !std::strcmp(argv[1], "--child")) return child(argv[2], argc > 3 ? argv[3] : "");
 	const std::string self = argv[0];
+	// 止まる不具合のときも、試験は失敗で終わらせる
+	std::thread([] {
+		std::this_thread::sleep_for(std::chrono::seconds(60));
+		std::printf("timeout\n");
+		std::fflush(stdout);
+		std::_Exit(1);
+	}).detach();
 	std::vector<std::string> lines, errors;
 	int code = -1, exits = 0;
 	std::string err;
@@ -70,6 +88,16 @@ int main(int argc, char **argv) {
 	CHECK(until(p, [&] { return lines.size() == 3; }));
 	CHECK(lines.size() == 3 && lines[0] == "あいう" && lines[1].empty() && lines[2] == big);
 	CHECK(p.close() && !p.running() && exits == 0 && !p.send("x"));
+
+	// 子が前の行を処理している間に次を送っても止まらない
+	CHECK(run({"slow"}));
+	for (int i = 1; i <= 4; ++i) {
+		CHECK(p.send(std::to_string(i)));
+		until(p, [] { return false; }, 20);
+	}
+	CHECK(until(p, [&] { return lines.size() == 4; }));
+	for (size_t i = 0; i < lines.size(); ++i) CHECK(lines[i] == std::string(256 * 1024, 'x') + std::to_string(i + 1));
+	CHECK(p.close());
 
 	// 自分で終わる子
 	CHECK(run({"exit", "a b\"c"}));
