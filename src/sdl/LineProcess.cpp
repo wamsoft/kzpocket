@@ -74,7 +74,7 @@ bool LineProcess::flush() {
 			break;
 		}
 	}
-	if (io) SDL_FlushIO(io);
+	// SDL_FlushIO は呼ばない。Windows では子が読み終えるまで戻らず、その間に子が大きい返事を書くと互いに待ち合う
 	out_.erase(0, n);
 	return out_.empty();
 }
