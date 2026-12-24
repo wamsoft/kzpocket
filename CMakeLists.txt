@@ -160,7 +160,7 @@ endif ()
 #   SdlUiLayer (UI を SDL_Renderer の上で動かす)・SdlMesh2D (kzgpu の 2D メッシュを SDL_Renderer で)・
 #   AppSupport (データの根・設定の場所・言語・コンソール・URL・ダイアログ・窓)・
 #   FontInstaller (共有フォントフォルダへ fonts.json のフォントを curl で入れる)・
-#   LineProcess (子プロセスと 1 行ずつやりとりする)・PopupList (欄に重ねて出す、選ぶ一覧)
+#   LineProcess (子プロセスと 1 行ずつやりとりする)・PopupList (欄に重ねて出す、選ぶ一覧)・TableView (行と列のある表)
 option(KZPOCKET_BUILD_SDL "Build kzpocket_sdl when SDL3 is available" ON)
 if (KZPOCKET_BUILD_SDL AND TARGET kzpocket_glyphware)
 	if (NOT TARGET SDL3::SDL3)
@@ -169,7 +169,7 @@ if (KZPOCKET_BUILD_SDL AND TARGET kzpocket_glyphware)
 	if (TARGET SDL3::SDL3)
 		add_library(kzpocket_sdl STATIC src/sdl/SdlUiLayer.cpp src/sdl/SdlMesh2D.cpp src/sdl/AppSupport.cpp
 			src/sdl/FontInstaller.cpp src/sdl/LineEdit.cpp src/sdl/TextFieldInput.cpp src/sdl/LineProcess.cpp
-			src/sdl/PopupList.cpp)
+			src/sdl/PopupList.cpp src/sdl/TableView.cpp)
 		set_property(TARGET kzpocket_sdl PROPERTY POSITION_INDEPENDENT_CODE ON)
 		target_link_libraries(kzpocket_sdl PUBLIC kzpocket_glyphware SDL3::SDL3)
 		if (MSVC)
@@ -191,6 +191,9 @@ if (KZPOCKET_BUILD_SDL AND TARGET kzpocket_glyphware)
 			add_executable(kzpocket_popup_list_test tests/popup_list_test.cpp)
 			target_link_libraries(kzpocket_popup_list_test PRIVATE kzpocket_sdl)
 			add_test(NAME kzpocket_popup_list COMMAND kzpocket_popup_list_test)
+			add_executable(kzpocket_table_view_test tests/table_view_test.cpp)
+			target_link_libraries(kzpocket_table_view_test PRIVATE kzpocket_sdl)
+			add_test(NAME kzpocket_table_view COMMAND kzpocket_table_view_test)
 		endif ()
 	endif ()
 endif ()
