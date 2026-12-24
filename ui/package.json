@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./popup-list": "./popup-list.tsx",
+    "./table-view": "./table-view.tsx",
     "./text-field": "./text-field.tsx"
   }
 }
