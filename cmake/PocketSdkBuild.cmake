@@ -170,6 +170,9 @@ endfunction()
 function(_kzpocket_cache_path cache id triple out)
 	_kzpocket_target("${triple}" name sha)
 	string(SHA256 h "1|${_kzp_post}|${sha}|${KZPOCKET_SDK_TOOLCHAIN}|${KZPOCKET_SDK_CARGO_ARGS}|${KZPOCKET_SDK_RUSTFLAGS}|${KZPOCKET_SDK_ENV}")
+	if (triple MATCHES "-apple-ios")
+		string(SHA256 h "${h}|no-unwind")   # iOS だけの加工 (_kzpocket_rename_symbols)
+	endif ()
 	string(SUBSTRING "${h}" 0 10 h)
 	set(${out} "${cache}/${id}/${name}-${h}" PARENT_SCOPE)
 endfunction()
@@ -219,6 +222,9 @@ endfunction()
 #   rust_eh_personality          → pocket_rust_eh_personality。no_std の SDK は自分で定義しているので、二重定義になる
 #   Rust の名前 (_R... と _ZN...) → 後ろに .pocket。Rust の版が同じだと core / alloc の関数まで同じ名前になり、
 #                                  二重定義になるか、片方で確保したものをもう片方で解放してしまう
+# iOS では、例外の巻き戻しの情報も外す。Apple のリンカは 1 つの実行ファイルに例外処理の関数を 3 種類までしか入れられず、
+# C++ と Objective-C に別の Rust のライブラリと SDK が加わると 4 種類になる ("Too many personality routines")。
+# SDK は panic = abort で、C++ 側の口も例外を投げないので、巻き戻しが SDK の中を通ることは無い
 # C の名前 (pocket_*) は変えない。頭に _ が 1 つ多いのは Mach-O と 32bit の COFF。ELF の DW.ref.* は同じ名前どうしが
 # 1 つにまとめられるので、残すと相手の例外処理が SDK の方を指しうる。objcopy は SDK を作った Rust に付いているものを使う
 function(_kzpocket_rename_symbols dir)
@@ -252,6 +258,9 @@ function(_kzpocket_rename_symbols dir)
 		list(JOIN names "\n" names)
 		file(WRITE "${dir}/redefine.txt" "${names}\n")
 		list(APPEND args "--redefine-syms=${dir}/redefine.txt")
+		if (lib MATCHES "-apple-ios")
+			list(APPEND args --remove-section=__LD,__compact_unwind --remove-section=__TEXT,__eh_frame)
+		endif ()
 		# Linux の rust-objcopy は libLLVM の場所を自分では見つけられない (macOS も同じ作りなら同じになる)
 		set(paths "")
 		foreach (var LD_LIBRARY_PATH DYLD_LIBRARY_PATH)
