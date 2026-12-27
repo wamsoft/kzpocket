@@ -7,6 +7,7 @@ cmake_minimum_required(VERSION 3.19)
 #   kzpocket_guest    … PocketJS の C ゲスト + Rust の静的アーカイブ
 #   kzpocket_quickjs  … QuickJS-NG (KZPOCKET_QUICKJS_TARGET を指定したときは作らない)
 #   kzpocket_glyphware … glyphware で文字を扱う TextSource (glyphware のターゲットがあるとき)
+#   kzpocket_dialog   … 定義から組み立てる入力画面と、小さな設定画面の部品 (KZPOCKET_BUILD_DIALOG)
 #   kzpocket_sdl      … SDL3 のデスクトップアプリの土台 (kzpocket_glyphware と SDL3 があるとき。KZPOCKET_BUILD_SDL)
 #
 # 変数:
@@ -142,6 +143,29 @@ target_link_libraries(kzpocket PUBLIC kzpocket_guest)
 # 並び順に 1 回しか見ないため、 これが無いと Linux で未定義参照になる)
 set_property(TARGET kzpocket_runtime_archive APPEND PROPERTY INTERFACE_LINK_LIBRARIES kzpocket)
 
+option(KZPOCKET_BUILD_TESTS "Build kzpocket's tests" OFF)
+if (KZPOCKET_BUILD_TESTS)
+	enable_testing()
+endif ()
+
+# --- 定義から組み立てる入力画面 (kzpocket/dialog/。docs/ダイアログの使い方.md)
+#   画面のデータは dialog_ui/data/userconf.pkb。読んでバイト列で渡すのは呼ぶ側
+option(KZPOCKET_BUILD_DIALOG "Build kzpocket_dialog (input screens built from a definition)" OFF)
+if (KZPOCKET_BUILD_DIALOG)
+	add_library(kzpocket_dialog STATIC src/dialog/Screen.cpp src/dialog/Value.cpp src/dialog/Dialog.cpp src/dialog/Overlay.cpp)
+	set_property(TARGET kzpocket_dialog PROPERTY POSITION_INDEPENDENT_CODE ON)
+	target_link_libraries(kzpocket_dialog PUBLIC kzpocket)
+	if (KZPOCKET_BUILD_TESTS)
+		add_executable(kzpocket_dialog_test tests/dialog_test.cpp)
+		target_link_libraries(kzpocket_dialog_test PRIVATE kzpocket_dialog)
+		target_compile_definitions(kzpocket_dialog_test PRIVATE DIALOG_PKB="${CMAKE_CURRENT_SOURCE_DIR}/dialog_ui/data/userconf.pkb")
+		if (MSVC)
+			target_link_options(kzpocket_dialog_test PRIVATE /STACK:8388608)   # QuickJS を主スレッドで動かす
+		endif ()
+		add_test(NAME kzpocket_dialog COMMAND kzpocket_dialog_test)
+	endif ()
+endif ()
+
 # --- glyphware で文字を扱う TextSource (glyphware のターゲットがあるときだけ)
 #   親で add_subdirectory(glyphware) してから kzpocket を取り込むか、KZPOCKET_GLYPHWARE_DIR を渡す
 set(KZPOCKET_GLYPHWARE_DIR "" CACHE PATH "glyphware source directory (optional, for kzpocket_glyphware)")
@@ -176,9 +200,7 @@ if (KZPOCKET_BUILD_SDL AND TARGET kzpocket_glyphware)
 			# 画面の入れ子が深いと JS がスタックを多く使う。Windows の既定は 1 MB なので、macOS / Linux と同じ 8 MB にする
 			target_link_options(kzpocket_sdl INTERFACE /STACK:8388608)
 		endif ()
-		option(KZPOCKET_BUILD_TESTS "Build kzpocket's tests" OFF)
 		if (KZPOCKET_BUILD_TESTS)
-			enable_testing()
 			add_executable(kzpocket_line_edit_test tests/line_edit_test.cpp)
 			target_link_libraries(kzpocket_line_edit_test PRIVATE kzpocket_sdl)
 			add_test(NAME kzpocket_line_edit COMMAND kzpocket_line_edit_test)

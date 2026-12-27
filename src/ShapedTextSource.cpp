@@ -55,6 +55,7 @@ size_t CountCodepoints(const std::string &s) {
 
 void ShapedTextSource::ClearCaches() {
 	lineCache.clear();
+	lineWidths.clear();
 	glyphCache.clear();
 }
 
@@ -66,6 +67,17 @@ const ShapedTextSource::ShapedLine &ShapedTextSource::Shape(const std::string &u
 	ShapedLine line;
 	if (!ShapeLine(utf8line, px, line)) line = ShapedLine();
 	return lineCache.emplace(std::move(key), std::move(line)).first->second;
+}
+
+float ShapedTextSource::LineWidth(const std::string &utf8, int px) {
+	std::string key = std::to_string(px) + '\x01' + utf8;
+	auto hit = lineWidths.find(key);
+	if (hit != lineWidths.end()) return hit->second;
+	if (lineWidths.size() > 4096) lineWidths.clear();
+	ShapedLine line;
+	const float width = ShapeLine(utf8, px, line) ? line.width : 0;
+	lineWidths.emplace(std::move(key), width);
+	return width;
 }
 
 const ShapedTextSource::CachedBitmap &ShapedTextSource::GetGlyph(int face, uint32_t gid, int px, bool bold, uint64_t &key) {
