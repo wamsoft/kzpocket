@@ -20,6 +20,11 @@ public:
 	void Wrap(const std::string &utf8, uint32_t slot, float maxWidth, std::vector<uint32_t> &breaks) override;
 	bool LayoutGlyphs(const pocket_draw_op *op, float scale, std::vector<Glyph> &out, uint32_t &color) override;
 
+	virtual ~ShapedTextSource() = default;
+
+	// 1 行 (改行を含まない UTF-8) を px の大きさで並べたときの幅。並べられなければ 0
+	float LineWidth(const std::string &utf8, int px);
+
 	// キャッシュを捨てる (フォントを替えたときなど)
 	void ClearCaches();
 
@@ -37,10 +42,9 @@ protected:
 	// グリフ画像を作る (bold は擬似太字)
 	virtual bool RenderGlyph(int face, uint32_t gid, int px, bool bold, GlyphBitmap &out) = 0;
 
-	~ShapedTextSource() = default;
-
 private:
 	std::unordered_map<std::string, ShapedLine> lineCache;   // キー = px + 行の UTF-8 (毎フレーム描き直すので必須)
+	std::unordered_map<std::string, float> lineWidths;       // LineWidth の分。1 字ずつ縮めて測る使い方で lineCache を溢れさせない
 	struct CachedBitmap { GlyphBitmap bmp; bool valid = false; };
 	std::unordered_map<uint64_t, CachedBitmap> glyphCache;   // キー = face, gid, px, bold
 
