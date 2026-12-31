@@ -154,7 +154,8 @@ Dialog::Dialog(const Value& def, DialogHost host) : host_(std::move(host)), aliv
 	if (bg.size() >= 3) dark_ = bg[0].Number() * 0.3 + bg[1].Number() * 0.6 + bg[2].Number() * 0.1 < 128;
 	dark_ = Flag(def, "dark", dark_);
 	dim_ = Flag(def, "dim", true);
-	const std::string valign = Str(def, "valign");
+	const std::string halign = Str(def, "halign"), valign = Str(def, "valign");
+	halign_ = halign == "left" ? -1 : halign == "right" ? 1 : 0;
 	valign_ = valign == "top" ? -1 : valign == "bottom" ? 1 : 0;
 	Value content;
 	if (!Get(def, "content", content)) throw DialogError("PocketDialog: 'content' is required");
@@ -285,6 +286,10 @@ std::unique_ptr<Dialog::Node> Dialog::Parse(const Value& v)
 		if (!(n->max > n->min)) n->max = n->min + 1;
 		n->step = Num(v, "step", 0);
 		n->pos = std::max(n->min, std::min(n->max, Num(v, "initial", n->kind == Kind::Slider ? (n->min + n->max) / 2 : n->min)));
+		if (n->kind == Kind::Slider && !n->valueVar.empty()) {
+			std::string& var = vars_[n->valueVar];   // 前にある label が、空で作っていることがある
+			if (var.empty()) var = VarText(*n);
+		}
 		break;
 	case Kind::Menu: case Kind::Cycle: case Kind::List:
 		for (const auto& o : List(v, "options")) n->options.push_back(o.Text());
@@ -481,12 +486,15 @@ void Dialog::GetValues(std::map<std::string, Value>& values, std::map<std::strin
 	}
 }
 
+std::string Dialog::VarText(const Node& n) const
+{
+	const Value v = !n.options.empty() ? Value(n.selected) : ValueOf(n);
+	return host_.realText && v.GetType() == Value::Type::Real ? host_.realText(v.Number()) : v.Text();
+}
+
 void Dialog::Notify(Node& n)
 {
-	if (!n.valueVar.empty()) {
-		const Value v = !n.options.empty() ? Value(n.selected) : ValueOf(n);
-		vars_[n.valueVar] = host_.realText && v.GetType() == Value::Type::Real ? host_.realText(v.Number()) : v.Text();
-	}
+	if (!n.valueVar.empty()) vars_[n.valueVar] = VarText(n);
 	if (!n.id.empty()) pending_.push_back({ n.id, ValueOf(n) });
 }
 
@@ -774,9 +782,9 @@ void Dialog::Layout(int W, int H, float scale, bool dark, TextMeasure& m, Frame&
 		if (h <= H - p.S(16) || s < scale * 0.7f) { h = std::min(h, H - p.S(16)); break; }
 	}
 	const Painter p(m, dark, s);
-	const int edge = std::min(p.S(16), (H - h) / 2);
+	const int edge = std::min(p.S(16), (H - h) / 2), side = std::min(p.S(16), (W - w) / 2);
 	surfaceH_ = H;
-	panel_ = { (W - w) / 2, valign_ < 0 ? edge : valign_ > 0 ? H - h - edge : (H - h) / 2, w, h };
+	panel_ = { halign_ < 0 ? side : halign_ > 0 ? W - w - side : (W - w) / 2, valign_ < 0 ? edge : valign_ > 0 ? H - h - edge : (H - h) / 2, w, h };
 	Place(*root_, panel_.x + pad, panel_.y + head + pad, w - pad * 2, h - head - pad * 2, p);
 
 	out.bg = p.p.panel;
