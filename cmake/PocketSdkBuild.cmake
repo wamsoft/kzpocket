@@ -18,8 +18,9 @@ if (NOT KZPOCKET_POCKETJS_REV)
 	set(KZPOCKET_POCKETJS_REV "${_kzp_default_rev}")
 endif ()
 
-# 作った後の加工 (_kzpocket_rename_symbols) の版。変えたら上げる。置き場の名前に入り、sdk-manifest.json にも書く
-set(_kzp_post 1)
+# 作り方 (_kzpocket_build_sdk がいつも渡す引数) と、作った後の加工 (_kzpocket_rename_symbols) の版。変えたら上げる。
+# 置き場の名前に入り、sdk-manifest.json にも書く
+set(_kzp_post 2)
 
 # SDK の中身が揃っているか
 function(_kzpocket_sdk_ok dir out)
@@ -288,6 +289,21 @@ function(_kzpocket_rename_symbols dir)
 	file(WRITE "${dir}/sdk-manifest.json" "${json}\n")
 endfunction()
 
+# 作る人のホームフォルダ。分からないときと、置き換えると困るとき (/ など) は空
+function(_kzpocket_home out)
+	if (CMAKE_HOST_WIN32)
+		set(home "$ENV{USERPROFILE}")
+	else ()
+		set(home "$ENV{HOME}")
+	endif ()
+	file(TO_CMAKE_PATH "${home}" home)
+	string(REGEX REPLACE "/+$" "" home "${home}")
+	if (NOT home MATCHES "/.")
+		set(home "")
+	endif ()
+	set(${out} "${home}" PARENT_SCOPE)
+endfunction()
+
 # src のソースから out に SDK を作る。作れなければエラーで止める
 function(_kzpocket_build_sdk src triple out)
 	set(dest "${out}.tmp")   # 加工まで済んでから置く
@@ -309,6 +325,12 @@ function(_kzpocket_build_sdk src triple out)
 	foreach (a IN LISTS KZPOCKET_SDK_RUSTFLAGS)
 		list(APPEND args "--rustflag=${a}")
 	endforeach ()
+	# panic の位置情報に .cargo や .rustup の場所が入り、リンクした実行ファイルにもユーザー名が残るので置き換える。
+	# KZPOCKET_SDK_RUSTFLAGS に足すと、作成済みを使わなくなり、置き場の名前も作る人ごとに変わるので、ここで渡す
+	_kzpocket_home(home)
+	if (home)
+		list(APPEND args "--rustflag=--remap-path-prefix=${home}=/home")
+	endif ()
 	message(STATUS "kzpocket: building the PocketJS SDK (${triple}) from ${src} (the first time takes a few minutes)")
 	# rustc も cargo と同じ場所から使う
 	set(path "$ENV{PATH}")
@@ -332,6 +354,11 @@ function(_kzpocket_build_sdk src triple out)
 		message(FATAL_ERROR "kzpocket: PocketJS SDK build failed (${r})\n${log}${hint}")
 	endif ()
 	_kzpocket_rename_symbols("${dest}")
+	if (home)   # 渡した引数は sdk-manifest.json に書かれる
+		file(READ "${dest}/sdk-manifest.json" json)
+		string(REPLACE "--remap-path-prefix=${home}=" "--remap-path-prefix=~=" json "${json}")
+		file(WRITE "${dest}/sdk-manifest.json" "${json}")
+	endif ()
 	file(RENAME "${dest}" "${out}")
 endfunction()
 

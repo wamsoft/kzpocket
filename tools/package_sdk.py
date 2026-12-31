@@ -11,8 +11,8 @@ list:  dist の .tar.gz の SHA-256 を並べた pocket_sdk_prebuilt.json を di
 
 name:  リリースの名前 (pocket-sdk-<PocketJS の版>-<加工の版>) を出す。revision: 使う PocketJS のコミットを出す。
 
-公開するものは GitHub Actions (.github/workflows/sdk.yml) で作る。手元で作ると、ライブラリの中にユーザー名の入った
-パスが残るので、build はそれを見つけたら止まる (手元で試すときは --allow-local-paths)。
+公開するものは GitHub Actions (.github/workflows/sdk.yml) で作る。ホームのパスは作るときに置き換えるが、残っているのを
+見つけたら build は止まる (それでも試すときは --allow-local-paths)。
 """
 
 import argparse

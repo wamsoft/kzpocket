@@ -130,7 +130,8 @@ cmake -DKZPOCKET_SDK_TRIPLE=x86_64-pc-windows-msvc -P tools/build_sdk.cmake
 ソースから作るときは、最後に SDK の中の Rust の名前を SDK だけのもの (後ろに `.pocket`) に変える。別の Rust 製の
 静的ライブラリと同じ exe にリンクしても、`rust_eh_personality` や標準ライブラリの関数がぶつからない。`pocket_*` の C の名前は
 変えない。iOS では例外の巻き戻しの情報も外す (Apple のリンカは、1 つの実行ファイルに例外処理の関数を 3 種類までしか
-入れられない)。使うのは Rust に付いている `rust-objcopy`。`KZPOCKET_SDK_DIR` で渡した SDK には手を加えない。
+入れられない)。使うのは Rust に付いている `rust-objcopy`。作る人のホームのパス (panic の位置情報に入る `.cargo` などの場所) は
+`/home` に置き換えるので、リンクした実行ファイルにユーザー名は残らない。`KZPOCKET_SDK_DIR` で渡した SDK には手を加えない。
 
 Emscripten では名前を変えない (objcopy が wasm の名前の変更に対応していない)。別の Rust 製の静的ライブラリとは一緒にリンクできない。
 スレッド (`-pthread`) を使うアプリでは、SDK も共有メモリ向けに作る。Rust の nightly と rust-src が要る:
@@ -150,8 +151,8 @@ Actions の `sdk` (`.github/workflows/sdk.yml`。手動) が、環境ごとに�
 3. 一緒に付いている `pocket_sdk_prebuilt.json` を `cmake/` に入れてコミットする
 
 公開したものは差し替えない。PocketJS の版か `PocketSdkBuild.cmake` の `_kzp_post` が変われば、別の名前で出す。
-手元では `python tools/package_sdk.py build <triple> --out dist --allow-local-paths` で同じものを試せるが、
-ライブラリの中にホームのパスが残るので公開しない。使用許諾は、アーカイブの `LICENSE` と `licenses/` に入る。
+手元では `python tools/package_sdk.py build <triple> --out dist` で同じものを試せる。中にホームのパスが残っていれば止まる。
+公開するのは Actions で作ったものだけにする。使用許諾は、アーカイブの `LICENSE` と `licenses/` に入る。
 
 ### コンパイラごとの注意
 
