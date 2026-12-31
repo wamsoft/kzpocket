@@ -227,10 +227,11 @@ endfunction()
 # SDK は panic = abort で、C++ 側の口も例外を投げないので、巻き戻しが SDK の中を通ることは無い
 # C の名前 (pocket_*) は変えない。頭に _ が 1 つ多いのは Mach-O と 32bit の COFF。ELF の DW.ref.* は同じ名前どうしが
 # 1 つにまとめられるので、残すと相手の例外処理が SDK の方を指しうる。objcopy は SDK を作った Rust に付いているものを使う
+# wasm では付け替えない。objcopy が wasm の名前の変更に対応していない (ほかの Rust のライブラリと一緒にはリンクできない)
 function(_kzpocket_rename_symbols dir)
 	file(GLOB lib "${dir}/lib/*/pocket_runtime.lib" "${dir}/lib/*/libpocket_runtime.a")
 	file(STRINGS "${lib}" before REGEX "rust_eh_personality" LIMIT_COUNT 1)
-	if (before)
+	if (before AND NOT lib MATCHES "/lib/wasm")
 		_kzpocket_manifest("${dir}" toolchain build toolchain)
 		set(env ${KZPOCKET_SDK_ENV})
 		if (toolchain AND NOT toolchain STREQUAL "none")

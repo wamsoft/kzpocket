@@ -108,7 +108,7 @@ configure の最後の `kzpocket: PocketJS SDK:` の行に、使った SDK の�
 (CMake の変数か環境変数)、無ければ `$XDG_CACHE_HOME/kzpocket/sdk`、`~/.cache/kzpocket/sdk` の順。PocketJS の版
 (手元のソースを直していればその内容)・環境・下の作り方の変数が違えば別のフォルダになるので、消して作り直す必要はない。
 
-環境はコンパイラから決める (Windows x64 / x86 / ARM64・macOS・Linux・Android)。ほかの環境向けは次で渡す:
+環境はコンパイラから決める (Windows x64 / x86 / ARM64・macOS・Linux・Android・iOS・Emscripten)。ほかの環境向けは次で渡す:
 
 | 変数 | 意味 |
 |---|---|
@@ -131,6 +131,13 @@ cmake -DKZPOCKET_SDK_TRIPLE=x86_64-pc-windows-msvc -P tools/build_sdk.cmake
 静的ライブラリと同じ exe にリンクしても、`rust_eh_personality` や標準ライブラリの関数がぶつからない。`pocket_*` の C の名前は
 変えない。iOS では例外の巻き戻しの情報も外す (Apple のリンカは、1 つの実行ファイルに例外処理の関数を 3 種類までしか
 入れられない)。使うのは Rust に付いている `rust-objcopy`。`KZPOCKET_SDK_DIR` で渡した SDK には手を加えない。
+
+Emscripten では名前を変えない (objcopy が wasm の名前の変更に対応していない)。別の Rust 製の静的ライブラリとは一緒にリンクできない。
+スレッド (`-pthread`) を使うアプリでは、SDK も共有メモリ向けに作る。Rust の nightly と rust-src が要る:
+
+```bash
+-DKZPOCKET_SDK_TOOLCHAIN=nightly "-DKZPOCKET_SDK_CARGO_ARGS=-Zbuild-std=core,alloc" "-DKZPOCKET_SDK_RUSTFLAGS=-Ctarget-feature=+atomics,+bulk-memory"
+```
 
 Rust のターゲットが入っていなければ `rustup target add --toolchain <版> <triple>` で足しておく。
 

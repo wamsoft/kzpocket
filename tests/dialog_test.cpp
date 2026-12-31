@@ -41,8 +41,18 @@ struct Run {
 	static void Draw(Dialog& x) { static M m; Frame f; x.Layout(1280, 720, 1, false, m, f); }
 	std::string A() { std::map<std::string, Value> v; std::map<std::string, int> i; d->GetValues(v, i); return v["a"].Text(); }
 };
+// 画面の枠の左上。halign / valign の指定どおりの端に寄るか
+static bool At(const char* h, const char* v, int wantX, int wantY)
+{
+	Value def = Def(); if (h) def.Set("halign", h); if (v) def.Set("valign", v);
+	static M m; Frame f; Dialog d(def, DialogHost()); d.Layout(1280, 720, 1, false, m, f);
+	const Group& g = f.groups[0];
+	const int x = wantX < 0 ? 16 : wantX > 0 ? 1280 - g.w - 16 : (1280 - g.w) / 2, y = wantY < 0 ? 16 : wantY > 0 ? 720 - g.h - 16 : (720 - g.h) / 2;
+	return g.x == x && g.y == y;
+}
 int main()
 {
+	CK(At(nullptr, nullptr, 0, 0)); CK(At("left", nullptr, -1, 0)); CK(At("right", "top", 1, -1)); CK(At("center", "bottom", 0, 1));
 	{ Run r; r.d->OpenKeyboard(); CK(r.opens == 1 && r.child && !r.d->Done()); Run::Draw(*r.child);
 	  r.child->OnKey(Key::Ok); r.child->FlushActions(); CK(r.A() == "x"); CK(r.acts.empty());
 	  CK(r.child->OnPad(PadButton::Start)); CK(r.child->Done()); auto f = r.closed; r.closed = nullptr; f(true); CK(r.A() == "xあ"); CK(r.acts.size() == 1 && r.acts[0] == "a=xあ");
@@ -89,6 +99,10 @@ int main()
 	}
 	for (int own = 0; own < 2; own++) { DialogHost h; if (own) h.realText = [](double v) { char b[32]; snprintf(b, 32, "%.15g", v); return std::string(b); };
 	  Dialog d(Value::MakeDict().Set("content", D("slider").Set("id", "s").Set("min", 0).Set("max", 1).Set("step", 0.5).Set("initial", 0.5).Set("value_var", "v").Set("initial_focus", true)), h);
+	  CK(d.GetVar("v") == "0.5");   // 動かす前から入っている
+	  Dialog before(Value::MakeDict().Set("content", D("vtile").Set("children", Value::MakeArray({ D("label").Set("text_var", "v"),
+		D("slider").Set("id", "s").Set("max", 10).Set("initial", 3).Set("value_var", "v") }))), h);
+	  CK(before.GetVar("v") == "3");   // 同じ変数の label が前にあっても
 	  Run::Draw(d); d.OnKey(Key::Left); CK(d.GetVar("v") == (own ? "0" : "+0.0")); }
 	{ Dialog* p = nullptr; int calls = 0; DialogHost h; h.drawItem = [&](const std::string&, int, int w, int hh, std::vector<uint8_t>& a) { a.assign((size_t)w * hh, 200); if (++calls == 1) p->SetOptions("l", { "x", "y" }); return true; };
 	  Dialog d(Value::MakeDict().Set("content", D("select_list").Set("id", "l").Set("height", 90).Set("draw_items", true).Set("options", Value::MakeArray({ "a", "b", "c" }))), h); p = &d;

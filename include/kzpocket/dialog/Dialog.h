@@ -121,6 +121,7 @@ private:
 	Node* Find(const std::string& id) const;
 	void PaintImage(Node& n, Draw& d);
 	void SetSlider(Node& n, double value);
+	std::string VarText(const Node& n) const;   // value_var に入れる文字
 	void Notify(Node& n);
 	uint32_t Now() const;
 	void CloseChild();
@@ -139,7 +140,7 @@ private:
 	std::string title_;
 	int width_ = 0, height_ = 0;          // "size" (100% での上限。0 = 決めない)
 	bool dark_ = false, dim_ = true;
-	int valign_ = 0, surfaceH_ = 0;
+	int halign_ = 0, valign_ = 0, surfaceH_ = 0;   // -1 = 左 / 上、0 = 中央、1 = 右 / 下
 	std::unique_ptr<Node> root_;
 	std::vector<Node*> order_;            // 焦点を置ける部品 (並び順)
 	int focus_ = -1;

@@ -72,7 +72,7 @@ set_property(TARGET kzpocket_guest PROPERTY POSITION_INDEPENDENT_CODE ON)
 # これを使ってしまう。特に wcslen は Rust 側が wchar_t = 4 byte 前提なので、wchar_t が 2 byte の機種では
 # 文字列の長さがすべて狂う (家庭用ゲーム機で、ログが途中で切れ起動時に例外になった)。MSVC 以外では
 # これらの名前をアーカイブの中で局所化し、Rust 側もシステムの libc を使うようにする
-if (NOT MSVC)
+if (NOT MSVC AND NOT EMSCRIPTEN)   # wasm の objcopy は記号を変えられない
 	set(_POCKET_OBJCOPY "${CMAKE_OBJCOPY}")
 	if (NOT _POCKET_OBJCOPY)
 		get_filename_component(_CC_DIR "${CMAKE_C_COMPILER}" DIRECTORY)
