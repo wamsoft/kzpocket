@@ -94,13 +94,14 @@ while (view.Receive(line)) { /* UI から届いた JSON */ }
 
 | 値 | 動き |
 |---|---|
-| `AUTO` | bun と cargo (Rust) があればソースから作り、無ければ作成済みを取る。cargo に目的の環境の標準ライブラリが無いとき (クロスビルドなど) も作成済みを取る |
+| `AUTO` | 作成済みがあればそれを取り、無い環境や取れないときはソースから作る (bun と cargo (Rust) が要る)。下の作り方の変数を渡したとき、`POCKETJS_DIR` に求める版と違うか変更のあるソースがあるときも、ソースから作る |
 | `BUILD` | 必ずソースから作る。作れなければ止める |
 | `PREBUILT` | 必ず作成済みを取る。取れないか SHA-256 が合わなければ止める |
 
 作成済みの一覧は `cmake/pocket_sdk_prebuilt.json` (場所は `KZPOCKET_SDK_PREBUILT_LIST` で変えられる)。
 Windows (x64・x86・ARM64)、Linux (x64。glibc 2.31 で確認)、macOS (Apple シリコン・Intel) の分がある。
-取るときに bun・Rust・PocketJS のツリーは要らない。
+取るときに bun・Rust・PocketJS のツリーは要らない。Actions で作ったものなので、誰がビルドしても同じ中身になり、残るホームのパスも
+Actions のものだけになる。
 
 configure の最後の `kzpocket: PocketJS SDK:` の行に、使った SDK の場所・用意のしかた・PocketJS の版・環境・Rust の版が出る。
 

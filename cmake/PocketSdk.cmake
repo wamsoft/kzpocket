@@ -1,8 +1,9 @@
 # PocketJS の C SDK を用意する (kzpocket の CMakeLists.txt から読む)
 #
 # KZPOCKET_SDK_DIR を渡せば、いつもそれを使う。渡さないときは KZPOCKET_SDK_SOURCE で決まる:
-#   AUTO      bun と cargo (Rust) があればソースから作り、無ければ作成済みを取る (既定)。cargo に
-#             目的の環境の標準ライブラリが無いとき (クロスビルドなど) も作成済みを取る
+#   AUTO      作成済みがあればそれを取り、無ければソースから作る (既定。bun と cargo (Rust) が要る)。
+#             作り方の変数 (KZPOCKET_SDK_TOOLCHAIN など) を渡したとき、POCKETJS_DIR に求める版と違うか
+#             変更のあるソースがあるときは、作成済みを使わずソースから作る
 #   BUILD     必ずソースから作る。作れなければ止める
 #   PREBUILT  必ず作成済みを取る。取れない・SHA-256 が合わなければ止める。配布物のビルドはこれに固定する
 # 作成済みの一覧は cmake/pocket_sdk_prebuilt.json。
@@ -180,6 +181,19 @@ function(_kzpocket_sdk_given triple out)
 	set(${out} "${KZPOCKET_SDK_DIR}" PARENT_SCOPE)
 endfunction()
 
+# AUTO で作成済みを使わない訳。使ってよければ空
+function(_kzpocket_own_sdk_wanted out)
+	set(${out} "" PARENT_SCOPE)
+	if (KZPOCKET_SDK_ENV)
+		set(${out} "KZPOCKET_SDK_ENV is set" PARENT_SCOPE)
+	elseif (EXISTS "${POCKETJS_DIR}/tools/pocket.ts")
+		_kzpocket_source_id("${POCKETJS_DIR}" rev id)
+		if (NOT rev STREQUAL KZPOCKET_POCKETJS_REV OR id MATCHES "dirty")
+			set(${out} "${POCKETJS_DIR} differs from PocketJS ${KZPOCKET_POCKETJS_REV}" PARENT_SCOPE)
+		endif ()
+	endif ()
+endfunction()
+
 function(_kzpocket_resolve_sdk out out_how)
 	set(triple "${KZPOCKET_SDK_TRIPLE}")
 	if (triple MATCHES "\\.json$")
@@ -187,6 +201,7 @@ function(_kzpocket_resolve_sdk out out_how)
 	elseif (NOT triple)
 		_kzpocket_triple(triple)
 	endif ()
+	_kzpocket_own_sdk_wanted(why_not)   # 下で KZPOCKET_SDK_ENV に足す前に見る
 	# macOS: cargo と cc クレートは MACOSX_DEPLOYMENT_TARGET を見る。渡さないと C の部分がビルドした Mac の版向けになる
 	if (APPLE AND CMAKE_OSX_DEPLOYMENT_TARGET)
 		list(APPEND KZPOCKET_SDK_ENV "MACOSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}")
@@ -199,7 +214,18 @@ function(_kzpocket_resolve_sdk out out_how)
 		message(FATAL_ERROR "kzpocket: no PocketJS SDK target is known for this platform; "
 			"pass -DKZPOCKET_SDK_TRIPLE=<triple or target.json> or -DKZPOCKET_SDK_DIR=<sdk>")
 	endif ()
-	if (NOT sdk AND NOT KZPOCKET_SDK_SOURCE STREQUAL "PREBUILT")
+	if (NOT sdk AND NOT KZPOCKET_SDK_SOURCE STREQUAL "BUILD")
+		if (KZPOCKET_SDK_SOURCE STREQUAL "PREBUILT" OR NOT why_not)
+			_kzpocket_sdk_prebuilt("${triple}" sdk why_not)
+			set(how "prebuilt")
+		endif ()
+		if (NOT sdk AND KZPOCKET_SDK_SOURCE STREQUAL "PREBUILT")
+			message(FATAL_ERROR "kzpocket: ${why_not} (KZPOCKET_SDK_SOURCE=PREBUILT)")
+		elseif (NOT sdk)
+			message(STATUS "kzpocket: not using a prebuilt PocketJS SDK: ${why_not}")
+		endif ()
+	endif ()
+	if (NOT sdk)
 		_kzpocket_find_tools(tools)
 		set(may ${tools})
 		if (NOT KZPOCKET_AUTO_SDK)
@@ -208,23 +234,15 @@ function(_kzpocket_resolve_sdk out out_how)
 		_kzpocket_sdk_from_source("${triple}" "${local}" ${may} sdk how)
 		if (NOT sdk AND NOT KZPOCKET_AUTO_SDK)
 			message(FATAL_ERROR "kzpocket: PocketJS SDK not found and KZPOCKET_AUTO_SDK is OFF (KZPOCKET_SDK_DIR: ${KZPOCKET_SDK_DIR})")
-		elseif (NOT sdk AND KZPOCKET_SDK_SOURCE STREQUAL "BUILD")
-			message(FATAL_ERROR "kzpocket: bun and cargo (Rust) are needed to build the PocketJS SDK (KZPOCKET_SDK_SOURCE=BUILD)")
-		endif ()
-	endif ()
-	if (NOT sdk)
-		set(need "bun and cargo (Rust) are needed to build it")
-		if (KZPOCKET_SDK_SOURCE STREQUAL "AUTO" AND how)
-			set(need "${how}")
-			message(STATUS "kzpocket: not building the PocketJS SDK: ${how}")
-		endif ()
-		_kzpocket_sdk_prebuilt("${triple}" sdk why)
-		set(how "prebuilt")
-		if (NOT sdk AND KZPOCKET_SDK_SOURCE STREQUAL "AUTO")
-			message(FATAL_ERROR "kzpocket: PocketJS SDK not found. ${need}, "
-				"and it cannot be downloaded either: ${why}. Or pass -DKZPOCKET_SDK_DIR=<sdk>")
 		elseif (NOT sdk)
-			message(FATAL_ERROR "kzpocket: ${why} (KZPOCKET_SDK_SOURCE=PREBUILT)")
+			if (NOT how)
+				set(how "bun and cargo (Rust) are needed")
+			endif ()
+			set(prebuilt "")
+			if (why_not AND NOT KZPOCKET_SDK_SOURCE STREQUAL "BUILD")
+				set(prebuilt " No prebuilt SDK is used either: ${why_not}. Or pass -DKZPOCKET_SDK_DIR=<sdk>")
+			endif ()
+			message(FATAL_ERROR "kzpocket: cannot build the PocketJS SDK: ${how} (KZPOCKET_SDK_SOURCE=${KZPOCKET_SDK_SOURCE}).${prebuilt}")
 		endif ()
 	endif ()
 	set(${out} "${sdk}" PARENT_SCOPE)
