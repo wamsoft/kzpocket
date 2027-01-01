@@ -12,7 +12,7 @@ cmake_minimum_required(VERSION 3.19)
 #
 # 変数:
 #   KZPOCKET_SDK_DIR           手元にある PocketJS C SDK (include/pocket, lib/<triple>/, src/guest-quickjs/)。空なら下の方法で用意する
-#   KZPOCKET_SDK_SOURCE        AUTO (既定) / BUILD (ソースから作る) / PREBUILT (作成済みを取る)。cmake/PocketSdk.cmake
+#   KZPOCKET_SDK_SOURCE        AUTO (既定。作成済みがあれば取り、無ければ作る) / BUILD (ソースから作る) / PREBUILT (作成済みを取る)。cmake/PocketSdk.cmake
 #   KZPOCKET_SDK_TRIPLE        SDK の環境。空ならコンパイラから決める。知らない環境ではここに渡す
 #                              (作り方は KZPOCKET_SDK_TOOLCHAIN・_CARGO_ARGS・_RUSTFLAGS・_ENV。cmake/PocketSdkBuild.cmake)
 #   KZPOCKET_AUTO_SDK          OFF なら SDK を作らず取りもせず、すでにあるものが見つからないときはエラーにする
