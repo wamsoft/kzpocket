@@ -7,7 +7,7 @@ cmake_minimum_required(VERSION 3.19)
 #   kzpocket_guest    … PocketJS の C ゲスト + Rust の静的アーカイブ
 #   kzpocket_quickjs  … QuickJS-NG (KZPOCKET_QUICKJS_TARGET を指定したときは作らない)
 #   kzpocket_glyphware … glyphware で文字を扱う TextSource (glyphware のターゲットがあるとき)
-#   kzpocket_dialog   … 定義から組み立てる入力画面と、小さな設定画面の部品 (KZPOCKET_BUILD_DIALOG)
+#   kzpocket_dialog   … 定義から組み立てる入力画面・メニューと、小さな設定画面の部品 (KZPOCKET_BUILD_DIALOG)
 #   kzpocket_sdl      … SDL3 のデスクトップアプリの土台 (kzpocket_glyphware と SDL3 があるとき。KZPOCKET_BUILD_SDL)
 #
 # 変数:
@@ -152,7 +152,7 @@ endif ()
 #   画面のデータは dialog_ui/data/userconf.pkb。読んでバイト列で渡すのは呼ぶ側
 option(KZPOCKET_BUILD_DIALOG "Build kzpocket_dialog (input screens built from a definition)" OFF)
 if (KZPOCKET_BUILD_DIALOG)
-	add_library(kzpocket_dialog STATIC src/dialog/Screen.cpp src/dialog/Value.cpp src/dialog/Dialog.cpp src/dialog/Overlay.cpp)
+	add_library(kzpocket_dialog STATIC src/dialog/Screen.cpp src/dialog/Value.cpp src/dialog/Dialog.cpp src/dialog/Overlay.cpp src/dialog/Menu.cpp)
 	set_property(TARGET kzpocket_dialog PROPERTY POSITION_INDEPENDENT_CODE ON)
 	target_link_libraries(kzpocket_dialog PUBLIC kzpocket)
 	if (KZPOCKET_BUILD_TESTS)
@@ -163,6 +163,13 @@ if (KZPOCKET_BUILD_DIALOG)
 			target_link_options(kzpocket_dialog_test PRIVATE /STACK:8388608)   # QuickJS を主スレッドで動かす
 		endif ()
 		add_test(NAME kzpocket_dialog COMMAND kzpocket_dialog_test)
+		add_executable(kzpocket_menu_test tests/menu_test.cpp)
+		target_link_libraries(kzpocket_menu_test PRIVATE kzpocket_dialog)
+		target_compile_definitions(kzpocket_menu_test PRIVATE DIALOG_PKB="${CMAKE_CURRENT_SOURCE_DIR}/dialog_ui/data/userconf.pkb")
+		if (MSVC)
+			target_link_options(kzpocket_menu_test PRIVATE /STACK:8388608)
+		endif ()
+		add_test(NAME kzpocket_menu COMMAND kzpocket_menu_test)
 	endif ()
 endif ()
 

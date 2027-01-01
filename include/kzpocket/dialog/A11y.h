@@ -20,7 +20,11 @@ enum class role : uint8_t {
 	menu_item, text_input, multiline_text_input, progress_indicator,
 	status,                 // 変わったら読む文
 	list, list_item,
-	combo_box               // 押すと一覧が開く。値は選んでいるもの
+	combo_box,              // 押すと一覧が開く。値は選んでいるもの
+	menu_bar,               // menu_item の並び
+	menu,                   // 開いているメニュー。子は項目
+	menu_item_check_box,
+	menu_item_radio         // menu_item に印の付くもの (state::checked)
 };
 //! @brief "button"、"check_box" ("checkbox" も可)、"list" など。知らない名前なら無し
 std::optional<role> role_from_name(const std::string& name);
@@ -30,7 +34,8 @@ enum class live : uint8_t { off, polite, assertive };
 namespace state {
 enum : uint32_t {
 	focusable = 1u << 0, focused = 1u << 1, disabled = 1u << 2, checked = 1u << 3,
-	selected = 1u << 4, expanded = 1u << 5, read_only = 1u << 6, modal = 1u << 7
+	selected = 1u << 4, expanded = 1u << 5, read_only = 1u << 6, modal = 1u << 7,
+	has_popup = 1u << 8     // 下の一覧を持つメニューの項目 (開いているかは expanded)
 };
 }
 
@@ -62,6 +67,8 @@ struct node {
 	node_id id = 0;
 	a11y::role role = a11y::role::none;
 	std::string name, description, value;
+	std::string shortcut;               // どこからでも効くキー ("Ctrl+O")
+	std::string access_key;             // メニューを開いている間に選ぶキー ("F")
 	std::optional<double> num_value, num_min, num_max, num_step;
 	uint32_t states = 0, actions = 0;
 	a11y::live live = a11y::live::off;
