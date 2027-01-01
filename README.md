@@ -63,7 +63,7 @@ while (view.Receive(line)) { /* UI から届いた JSON */ }
 | `include/kzpocket/ShapedTextSource.h` / `src/ShapedTextSource.cpp` | 文字の口の共通部: 計測・折り返し・禁則・グリフの配置とキャッシュ。エンジンは 1 行のシェイピング (`ShapeLine`) と 1 グリフの画像 (`RenderGlyph`) だけを書く。1 行の幅は `LineWidth` で測れる |
 | `include/kzpocket/GlyphwareTextSource.h` / `src/GlyphwareTextSource.cpp` | glyphware でそのまま組む `ShapedTextSource` (別ターゲット `kzpocket_glyphware`) |
 | `include/kzpocket/PocketGpu.h` / `src/PocketGpu.cpp` | GPU 版の描画部 (kzgpu の関数表だけを使う) |
-| `include/kzpocket/dialog/` / `src/dialog/` / `dialog_ui/` | 定義から組み立てる入力画面 (別ターゲット `kzpocket_dialog`)。画面を重ねて出し、文字の編集や画面のキーボードも持つ。[docs/ダイアログの使い方.md](docs/ダイアログの使い方.md) |
+| `include/kzpocket/dialog/` / `src/dialog/` / `dialog_ui/` | 定義から組み立てる入力画面 (別ターゲット `kzpocket_dialog`)。画面を重ねて出し、文字の編集や画面のキーボードも持つ。[docs/ダイアログの使い方.md](docs/ダイアログの使い方.md)。メニューのバーとポップアップ (`Menu.h`) も入る。[docs/メニューの使い方.md](docs/メニューの使い方.md) |
 | `include/kzpocket/sdl/` / `src/sdl/` | SDL3 で作るデスクトップアプリの土台 (別ターゲット `kzpocket_sdl`)。下の表 |
 | `docs/アプリの作り方.md` / `examples/desktop/` | `kzpocket_sdl` でアプリを作る手引きと、その見本 (kzpocket のビルドには入らない) |
 | `include/kzpocket/Utf.h` | UTF-8 / UTF-16 の変換 |
@@ -85,7 +85,7 @@ while (view.Receive(line)) { /* UI から届いた JSON */ }
 | `KZPOCKET_KZGPU_INCLUDE_DIR` | kzgpu の純 C ヘッダーの場所。空なら `third_party/kzgpu` |
 | `KZPOCKET_QUICKJS_TARGET` | エンジンがすでに QuickJS-NG をリンクしていて二重定義になるとき、そのターゲット名 (版の違いに注意) |
 | `KZPOCKET_GLYPHWARE_DIR` | glyphware の checkout。指定すると取り込んで `kzpocket_glyphware` を作る。すでに `glyphware` ターゲットがあればそれを使う |
-| `KZPOCKET_BUILD_DIALOG` | 既定 OFF。`kzpocket_dialog` を作る |
+| `KZPOCKET_BUILD_DIALOG` | 既定 OFF。`kzpocket_dialog` (入力画面とメニュー) を作る |
 | `KZPOCKET_BUILD_SDL` | 既定 ON。`kzpocket_glyphware` と SDL3 (`SDL3::SDL3` か `find_package(SDL3)`) があれば `kzpocket_sdl` を作る |
 
 ### PocketJS の C SDK

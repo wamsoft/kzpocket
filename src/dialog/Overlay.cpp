@@ -89,6 +89,8 @@ std::optional<a11y::role> a11y::role_from_name(const std::string& name)
 		{ "progress", role::progress_indicator }, { "progress_indicator", role::progress_indicator }, { "progress bar", role::progress_indicator },
 		{ "status", role::status }, { "list", role::list }, { "list_item", role::list_item }, { "list item", role::list_item },
 		{ "combo_box", role::combo_box }, { "combo box", role::combo_box },
+		{ "menu_bar", role::menu_bar }, { "menu bar", role::menu_bar }, { "menu", role::menu },
+		{ "menu_item_check_box", role::menu_item_check_box }, { "menu_item_radio", role::menu_item_radio },
 	};
 	for (const auto& n : names) if (name == n.name) return n.value;
 	return std::nullopt;
